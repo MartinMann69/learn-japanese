@@ -1,0 +1,114 @@
+// App shell: routing, status chips, global event reactions, service worker.
+import { getState, subscribe, today } from './store.js';
+import { on, levelInfo, liveStreak, checkAchievements } from './gamify.js';
+import { $, $$, toast, confetti, sfx, esc } from './ui.js';
+import * as home from './views/home.js';
+import * as kana from './views/kana.js';
+import * as materials from './views/materials.js';
+import * as progress from './views/progress.js';
+import * as settings from './views/settings.js';
+
+const ROUTES = {
+  home:      { view: home,      title: 'おかえり' },
+  kana:      { view: kana,      title: 'Kana' },
+  materials: { view: materials, title: 'Materials' },
+  progress:  { view: progress,  title: 'Progress' },
+  settings:  { view: settings,  title: 'Settings' },
+};
+
+let cleanup = null;
+
+function route() {
+  const [name, ...rest] = (location.hash.replace(/^#\/?/, '') || 'home').split('/');
+  const r = ROUTES[name] || ROUTES.home;
+  const key = ROUTES[name] ? name : 'home';
+  if (typeof cleanup === 'function') cleanup();
+  cleanup = null;
+  $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === key));
+  $('#page-title').textContent = typeof r.title === 'function' ? r.title() : r.title;
+  const view = $('#view');
+  // Fresh container per route so event listeners never pile up.
+  const host = document.createElement('div');
+  host.className = `view view-${key}`;
+  view.replaceChildren(host);
+  cleanup = r.view.render(host, rest) || null;
+  view.scrollTop = 0;
+  window.scrollTo(0, 0);
+}
+
+function renderChips() {
+  const s = getState();
+  const st = liveStreak();
+  const lv = levelInfo();
+  const todayXP = today().xp;
+  const pct = Math.min(100, Math.round((todayXP / s.settings.dailyGoal) * 100));
+  $('#status-chips').innerHTML = `
+    <a href="#/progress" class="chip streak ${st.doneToday ? 'lit' : ''} ${st.atRisk ? 'risk' : ''}" title="${st.doneToday ? 'Daily goal done!' : st.atRisk ? 'Practise today to keep your streak' : 'Start a streak today'}">
+      <span class="chip-icon">🔥</span><b>${st.count}</b>
+    </a>
+    <a href="#/progress" class="chip goal" title="Today: ${todayXP} / ${s.settings.dailyGoal} XP">
+      <span class="mini-ring" style="--p:${pct}"></span><b>${todayXP}</b><small>/${s.settings.dailyGoal}</small>
+    </a>
+    <a href="#/progress" class="chip level" title="${esc(lv.title.en)}">
+      <span class="chip-icon lv">Lv</span><b>${lv.level}</b>
+    </a>`;
+}
+
+// ---------- global reactions to progress events ----------
+on('levelup', ({ level, title }) => {
+  sfx.levelup();
+  confetti(160);
+  toast(`<b>Level ${level}!</b><br>You are now <span lang="ja">${title.jp}</span> · ${title.en}`, { icon: '⬆️', timeout: 5000, cls: 'gold' });
+});
+on('goal', ({ streak }) => {
+  confetti(100);
+  toast(`<b>Daily goal reached!</b><br>Streak: ${streak} day${streak === 1 ? '' : 's'} 🔥`, { icon: '🎯', timeout: 5000, cls: 'gold' });
+});
+on('achievement', a => {
+  toast(`<b>Achievement unlocked</b><br>${esc(a.name)} — ${esc(a.desc)}`, { icon: a.icon, timeout: 5000, cls: 'gold' });
+});
+on('freezeEarned', ({ freezes }) => toast(`<b>Streak freeze earned!</b><br>You have ${freezes}. It saves your streak if you miss a day.`, { icon: '🧊', timeout: 5000 }));
+on('freezeUsed', ({ used }) => toast(`<b>Streak saved!</b><br>Used ${used} streak freeze${used > 1 ? 's' : ''}.`, { icon: '🧊', timeout: 5000 }));
+
+// ---------- theme ----------
+function applyTheme() {
+  const t = getState().settings.theme;
+  if (t === 'auto') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', t);
+}
+
+// ---------- boot ----------
+subscribe(() => { renderChips(); applyTheme(); });
+window.addEventListener('hashchange', route);
+applyTheme();
+renderChips();
+route();
+checkAchievements();
+// Keep the streak chip honest if the app stays open past midnight.
+setInterval(renderChips, 60_000);
+
+// ---------- service worker (offline + installable) ----------
+// (skipped on localhost during development unless ?sw is in the URL)
+const isDev = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !location.search.includes('sw');
+if ('serviceWorker' in navigator && location.protocol !== 'file:' && !isDev) {
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    reg.addEventListener('updatefound', () => {
+      const nw = reg.installing;
+      nw?.addEventListener('statechange', () => {
+        if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+          toast('A new version is ready. <u>Tap to update</u>', { icon: '✨', timeout: 0 });
+          $('#toasts').lastElementChild?.addEventListener('click', () => nw.postMessage('skipWaiting'));
+        }
+      });
+    });
+  }).catch(e => console.warn('SW registration failed', e));
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded) { reloaded = true; location.reload(); } });
+}
+
+// ---------- install prompt (Android / desktop Chrome & Edge) ----------
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  window.__installPrompt = e;
+  document.documentElement.classList.add('can-install');
+});
