@@ -33,6 +33,19 @@ const DEFAULTS = () => ({
   achievements: {},      // id -> timestamp unlocked
   learned: [],           // row ids introduced through the Learn path (per script: 'h:a')
   repoMaterials: {},     // per-device notes/progress for PDFs synced from the repo
+
+  // ---- feature sections (each owned by one module, see docs/ARCHITECTURE.md) ----
+  decks: {},             // cards.js  — user decks: id -> { id, name, source: 'user'|'pdf', pdfId?, created, updatedAt }
+  cards: {},             // cards.js  — user cards: id -> { id, deck, front, reading, back, notes, imageId?, created, updatedAt }
+  deleted: {},           // tombstones for sync: id -> timestamp (cards, decks, homework items)
+  homework: {},          // homework.js — id -> { id, title, due, notes, pdfId?, done, doneAt?, created, updatedAt }
+  quests: {},            // quests.js
+  speed: {},             // views/speed.js
+  reading: {},           // views/reading.js
+  speak: {},             // views/speak.js
+  kanji: {},             // views/kanji.js
+  garden: {},            // garden.js
+  updatedAt: 0,          // last local change (used by sync)
 });
 
 let state = load();
@@ -61,6 +74,7 @@ function merge(base, saved) {
 export function getState() { return state; }
 
 export function save() {
+  state.updatedAt = Date.now();
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { console.warn('save failed', e); }
   listeners.forEach(fn => fn(state));
 }
@@ -79,6 +93,11 @@ export function importJSON(text) {
 }
 
 export function resetAll() { state = DEFAULTS(); save(); }
+
+// Replace the whole state (used by sync after merging with another device).
+export function replaceState(obj) { state = merge(DEFAULTS(), obj); save(); }
+
+export function defaults() { return DEFAULTS(); }
 
 // ---------- dates ----------
 export function dayKey(d = new Date()) {

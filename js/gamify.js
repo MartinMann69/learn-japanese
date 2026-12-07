@@ -4,8 +4,18 @@ import { CHARS, CHAR_BY_ID } from './data/kana.js';
 
 // ---------------- events ----------------
 const handlers = {};
-export function on(evt, fn) { (handlers[evt] ||= []).push(fn); }
-function emit(evt, data) { (handlers[evt] || []).forEach(fn => fn(data)); }
+export function on(evt, fn) { (handlers[evt] ||= []).push(fn); return () => { handlers[evt] = handlers[evt].filter(f => f !== fn); }; }
+function emit(evt, data) { (handlers[evt] || []).forEach(fn => { try { fn(data); } catch (e) { console.error(e); } }); }
+
+// Report learning activity so quests, garden etc. can react. See docs/ARCHITECTURE.md for types:
+//   activity('answer',  { kind, correct })                       kind: kana|vocab|kanji|reading|speak|speed
+//   activity('session', { kind, questions, correct, perfect })
+//   activity('lesson',  { kind })            activity('card-created', { source })
+//   activity('pdf-study')                    activity('homework-done')
+//   activity('speed-score', { score, mode }) activity('kanji-written', { score })
+export function activity(type, data = {}) {
+  emit('activity', { type, ...data });
+}
 
 // ---------------- levels ----------------
 // XP needed to go from level L to L+1 grows slowly: 50, 75, 100, ...
@@ -170,6 +180,11 @@ export const ACHIEVEMENTS = [
   { id: 'early-bird', icon: '🐦', name: 'Early bird', desc: 'Practise before 7 am', test: (s, ctx) => ctx?.sessionDone && new Date().getHours() < 7 },
   { id: 'speedy', icon: '⚡', name: 'Lightning', desc: 'Average under 1.5 s per answer in a 20+ question session', test: (s, ctx) => ctx?.sessionDone && ctx.questions >= 20 && ctx.avgMs < 1500 },
 ];
+
+// Feature modules add their own achievements at import time.
+export function registerAchievements(list) {
+  for (const a of list) if (!ACHIEVEMENTS.some(x => x.id === a.id)) ACHIEVEMENTS.push(a);
+}
 
 export function checkAchievements(ctx = null) {
   const s = getState();

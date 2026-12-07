@@ -7,13 +7,31 @@ import * as kana from './views/kana.js';
 import * as materials from './views/materials.js';
 import * as progress from './views/progress.js';
 import * as settings from './views/settings.js';
+import * as study from './views/study.js';
+import * as vocab from './views/vocab.js';
+import * as kanji from './views/kanji.js';
+import * as reading from './views/reading.js';
+import * as speak from './views/speak.js';
+import * as speed from './views/speed.js';
+import * as homework from './views/homework.js';
+import { initQuests } from './quests.js';
+import { initHomework } from './homework.js';
+import { initSync } from './sync.js';
 
+// tab: which bottom/side tab is highlighted for the route
 const ROUTES = {
-  home:      { view: home,      title: 'おかえり' },
-  kana:      { view: kana,      title: 'Kana' },
-  materials: { view: materials, title: 'Materials' },
-  progress:  { view: progress,  title: 'Progress' },
-  settings:  { view: settings,  title: 'Settings' },
+  home:      { view: home,      title: 'おかえり',        tab: 'home' },
+  kana:      { view: kana,      title: 'Kana',            tab: 'kana' },
+  study:     { view: study,     title: 'Study',           tab: 'study' },
+  vocab:     { view: vocab,     title: 'Vocabulary',      tab: 'study' },
+  kanji:     { view: kanji,     title: 'Kanji',           tab: 'study' },
+  reading:   { view: reading,   title: 'Reading',         tab: 'study' },
+  speak:     { view: speak,     title: 'Speak',           tab: 'study' },
+  speed:     { view: speed,     title: 'Speed challenge', tab: 'study' },
+  materials: { view: materials, title: 'Materials',       tab: 'materials' },
+  homework:  { view: homework,  title: 'Homework',        tab: 'materials' },
+  progress:  { view: progress,  title: 'Progress',        tab: 'progress' },
+  settings:  { view: settings,  title: 'Settings',        tab: 'settings' },
 };
 
 let cleanup = null;
@@ -24,14 +42,20 @@ function route() {
   const key = ROUTES[name] ? name : 'home';
   if (typeof cleanup === 'function') cleanup();
   cleanup = null;
-  $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === key));
+  $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === r.tab));
+  $('.gear')?.classList.toggle('active', key === 'settings');
   $('#page-title').textContent = typeof r.title === 'function' ? r.title() : r.title;
   const view = $('#view');
   // Fresh container per route so event listeners never pile up.
   const host = document.createElement('div');
   host.className = `view view-${key}`;
   view.replaceChildren(host);
-  cleanup = r.view.render(host, rest) || null;
+  try {
+    cleanup = r.view.render(host, rest) || null;
+  } catch (e) {
+    console.error(e);
+    host.innerHTML = `<div class="card"><p>⚠️ Something went wrong on this page.</p><pre class="muted small">${esc(e.message)}</pre></div>`;
+  }
   view.scrollTop = 0;
   window.scrollTo(0, 0);
 }
@@ -84,6 +108,7 @@ applyTheme();
 renderChips();
 route();
 checkAchievements();
+for (const init of [initQuests, initHomework, initSync]) { try { init(); } catch (e) { console.error(e); } }
 // Keep the streak chip honest if the app stays open past midnight.
 setInterval(renderChips, 60_000);
 

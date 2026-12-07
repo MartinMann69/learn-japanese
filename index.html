@@ -18,6 +18,17 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/features/vocab.css">
+  <link rel="stylesheet" href="css/features/kanji.css">
+  <link rel="stylesheet" href="css/features/reading.css">
+  <link rel="stylesheet" href="css/features/speak.css">
+  <link rel="stylesheet" href="css/features/speed.css">
+  <link rel="stylesheet" href="css/features/homework.css">
+  <link rel="stylesheet" href="css/features/quests.css">
+  <link rel="stylesheet" href="css/features/garden.css">
+  <link rel="stylesheet" href="css/features/sync.css">
+  <link rel="stylesheet" href="css/features/strokes.css">
+  <link rel="stylesheet" href="css/features/pdfcards.css">
 </head>
 <body>
   <div class="app">
@@ -30,6 +41,10 @@
       <a class="tab" href="#/kana" data-tab="kana">
         <span class="tab-kana" aria-hidden="true">あ</span>
         <span>Kana</span>
+      </a>
+      <a class="tab" href="#/study" data-tab="study">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5M8 7h8M8 11h6"/></svg>
+        <span>Study</span>
       </a>
       <a class="tab" href="#/materials" data-tab="materials">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l6 6v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zm7 1.5V9h5.5M8 13h8M8 17h6"/></svg>
@@ -47,7 +62,12 @@
     <div class="main">
       <header class="topbar">
         <h1 id="page-title">Hibi</h1>
-        <div class="chips" id="status-chips"></div>
+        <div class="topbar-right">
+          <div class="chips" id="status-chips"></div>
+          <a class="icon-btn gear" href="#/settings" aria-label="Settings" title="Settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+          </a>
+        </div>
       </header>
       <main id="view" tabindex="-1"></main>
     </div>

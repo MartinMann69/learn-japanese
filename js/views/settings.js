@@ -49,9 +49,11 @@ export function render(root) {
         </ul>`}
     </section>
 
+    <section class="card sync-slot"></section>
+
     <section class="card">
       <h2 class="card-title">Move progress between devices</h2>
-      <p class="muted">Progress is saved in this browser. To continue on another device, download a backup here and load it there.</p>
+      <p class="muted">No sync set up? You can also download a backup here and load it on the other device.</p>
       <div class="btn-row">
         <button class="btn secondary export">⬇️ Download backup</button>
         <label class="btn secondary">⬆️ Load backup<input type="file" accept="application/json,.json" class="import" hidden></label>
@@ -66,6 +68,8 @@ export function render(root) {
 
     <p class="muted small center">Hibi · 日々 — a little Japanese every day.</p>`;
     if (window.__installPrompt) { const ib = $('.install-btn', root); if (ib) ib.hidden = false; }
+    import('../sync.js').then(m => m.renderSyncSettings(root.querySelector('.sync-slot')))
+      .catch(e => { console.error(e); const el = root.querySelector('.sync-slot'); if (el) el.hidden = true; });
   }
 
   root.addEventListener('click', async e => {

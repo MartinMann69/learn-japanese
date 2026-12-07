@@ -128,6 +128,13 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: .9em; backgrou
   .main { padding-left: 252px; padding-right: 32px; max-width: 1240px; padding-bottom: 40px; }
 }
 
+/* ---- topbar right: chips + settings gear (gear only on phones; desktop has the sidebar tab) ---- */
+.topbar-right { display: flex; align-items: center; gap: 8px; }
+.gear svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.gear.active { color: var(--accent); border-color: var(--accent); }
+@media (max-width: 899px) { .tab[data-tab="settings"] { display: none; } }
+@media (min-width: 900px) { .gear { display: none; } }
+
 /* ---- status chips ---- */
 .chips { display: flex; gap: 6px; }
 .chip {
@@ -144,6 +151,7 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: .9em; backgrou
 .chip-icon.lv { font-size: .7rem; font-weight: 800; color: var(--accent-ink); background: var(--accent); border-radius: 6px; padding: 0 4px; }
 .mini-ring { width: 16px; height: 16px; border-radius: 50%; background: conic-gradient(var(--accent) calc(var(--p) * 1%), var(--line) 0); -webkit-mask: radial-gradient(circle, transparent 4px, #000 5px); mask: radial-gradient(circle, transparent 4px, #000 5px); }
 @media (max-width: 420px) {
+  .chip.level { display: none; }
   .chip.goal small { display: none; } .chip { padding: 5px 8px; }
   .action-card { padding: 12px; gap: 10px; } .ac-icon { width: 40px; height: 40px; }
   .chart-row { gap: 4px; padding: 3px; } .chart { gap: 4px; } .cell { min-height: 58px; }
@@ -439,7 +447,15 @@ select, .form input, .form textarea, .search {
 .weak-list { justify-content: flex-start; }
 .results-actions { display: flex; flex-direction: column; gap: 10px; }
 
+/* ============ study hub ============ */
+.study-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.study-card { text-decoration: none; }
+.study-card .ac-icon { font-size: 1.6rem; }
+.study-summary { color: var(--accent) !important; font-weight: 700; }
+.study-summary:empty { display: none; }
+
 /* ============ materials ============ */
+.mat-switch .seg-btn { text-decoration: none; flex-direction: row; gap: 6px; }
 .mat-head { display: flex; gap: 10px; align-items: center; }
 .mat-head .search { flex: 1; min-width: 0; }
 .add-pdf { cursor: pointer; white-space: nowrap; }

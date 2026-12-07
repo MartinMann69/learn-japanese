@@ -1,6 +1,6 @@
 // Materials tab: PDFs from your teacher. Stored on-device (IndexedDB) or synced via the repo's materials/ folder.
 import { getState, save, dayKey } from '../store.js';
-import { addXP, checkAchievements } from '../gamify.js';
+import { addXP, checkAchievements, activity } from '../gamify.js';
 import * as db from '../db.js';
 import { $, $$, esc, fmtBytes, toast, modal, confirmDialog } from '../ui.js';
 
@@ -66,6 +66,10 @@ export function render(root, params) {
 function renderList(root) {
   let filter = '';
   root.innerHTML = `
+    <div class="seg mat-switch">
+      <a class="seg-btn on" href="#/materials">📄 PDFs</a>
+      <a class="seg-btn" href="#/homework">📝 Homework</a>
+    </div>
     <div class="mat-head">
       <label class="btn primary add-pdf">
         <input type="file" accept="application/pdf,.pdf" multiple hidden>
@@ -264,6 +268,7 @@ function renderViewer(root, id) {
       getState().stats.pdfStudySessions++;
       save();
       addXP(STUDY_XP, 'study');
+      activity('pdf-study');
       checkAchievements();
       toast(`+${STUDY_XP} XP for studying your materials`, { icon: '📚' });
       drawStudy();

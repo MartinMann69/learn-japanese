@@ -44,6 +44,8 @@ export function render(root) {
       </div>
     </section>
 
+    <section class="card garden-slot garden-large"></section>
+
     <section class="stats-grid">
       <div class="stat card"><b>🔥 ${st.count}</b><span>current streak</span></div>
       <div class="stat card"><b>🏅 ${s.streak.best}</b><span>best streak</span></div>
@@ -90,6 +92,9 @@ export function render(root) {
         }).join('')}
       </div>
     </section>`;
+
+  import('../garden.js').then(m => m.mountGarden(root.querySelector('.garden-slot'), { size: 'large' }))
+    .catch(e => { console.error(e); const el = root.querySelector('.garden-slot'); if (el) el.hidden = true; });
 
   // show the most recent weeks first on narrow screens
   requestAnimationFrame(() => { const hw = root.querySelector('.heatmap-wrap'); if (hw) hw.scrollLeft = hw.scrollWidth; });

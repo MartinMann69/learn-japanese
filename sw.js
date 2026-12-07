@@ -1,5 +1,5 @@
 // Service worker: makes the app work offline and load instantly.
-const VERSION = 'hibi-v1';
+const VERSION = 'hibi-v2';
 const SHELL = [
   './',
   'index.html',
@@ -18,6 +18,34 @@ const SHELL = [
   'js/views/materials.js',
   'js/views/progress.js',
   'js/views/settings.js',
+  'js/cards.js',
+  'js/overlay.js',
+  'js/garden.js',
+  'js/quests.js',
+  'js/homework.js',
+  'js/sync.js',
+  'js/strokes.js',
+  'js/data/vocab.js',
+  'js/data/kanji.js',
+  'js/data/reading.js',
+  'js/views/study.js',
+  'js/views/vocab.js',
+  'js/views/kanji.js',
+  'js/views/reading.js',
+  'js/views/speak.js',
+  'js/views/speed.js',
+  'js/views/homework.js',
+  'css/features/vocab.css',
+  'css/features/kanji.css',
+  'css/features/reading.css',
+  'css/features/speak.css',
+  'css/features/speed.css',
+  'css/features/homework.css',
+  'css/features/quests.css',
+  'css/features/garden.css',
+  'css/features/sync.css',
+  'css/features/strokes.css',
+  'css/features/pdfcards.css',
   'icons/icon.svg',
   'icons/icon-192.png',
   'icons/icon-512.png',
@@ -42,8 +70,8 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // Fonts & PDF viewer from CDNs: versioned URLs, so cache-first is safe.
-  if (/fonts\.(googleapis|gstatic)\.com|cdnjs\.cloudflare\.com/.test(url.host)) {
+  // Fonts, PDF viewer and stroke-order data (KanjiVG) from CDNs: versioned URLs, so cache-first is safe.
+  if (/fonts\.(googleapis|gstatic)\.com|cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net/.test(url.host)) {
     e.respondWith(caches.open('hibi-cdn').then(async c => {
       const hit = await c.match(req);
       if (hit) return hit;

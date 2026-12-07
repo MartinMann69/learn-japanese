@@ -1,6 +1,6 @@
-// IndexedDB storage for PDFs added on this device.
+// IndexedDB storage for PDFs and card images added on this device.
 const DB_NAME = 'hibi-files';
-const VERSION = 1;
+const VERSION = 2;
 let dbPromise;
 
 function open() {
@@ -10,6 +10,7 @@ function open() {
       const db = req.result;
       if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'id' });
       if (!db.objectStoreNames.contains('blobs')) db.createObjectStore('blobs');
+      if (!db.objectStoreNames.contains('images')) db.createObjectStore('images'); // v2: card images (PDF snips)
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -85,4 +86,17 @@ export function deleteFile(id) {
 // Ask the browser not to evict our storage when space runs low.
 export async function requestPersistence() {
   try { if (navigator.storage?.persist && !(await navigator.storage.persisted())) await navigator.storage.persist(); } catch {}
+}
+
+// ---------- card images (e.g. snips cut out of a PDF page) ----------
+export async function saveImage(blob) {
+  const id = 'img-' + (crypto.randomUUID?.() || String(Date.now() + Math.random()));
+  await tx(['images'], 'readwrite', t => t.objectStore('images').put(blob, id));
+  return id;
+}
+export function getImage(id) {
+  return tx(['images'], 'readonly', t => req2p(t.objectStore('images').get(id)));
+}
+export function deleteImage(id) {
+  return tx(['images'], 'readwrite', t => t.objectStore('images').delete(id));
 }

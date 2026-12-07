@@ -108,7 +108,11 @@ export function render(root) {
       </div>
     </section>
 
+    <section class="quests-slot card"></section>
+
     <div class="home-grid">
+      <section class="card garden-slot"></section>
+      <section class="card homework-slot"></section>
       <section class="card kotd">
         <h2 class="card-title">Kana of the day</h2>
         <button class="kotd-kana" lang="ja" aria-label="Play sound">${kotd.char}</button>
@@ -148,6 +152,12 @@ export function render(root) {
       startPractice({ script: pool[0].script, chars: pool, mode: 'mix', length: 10, title: 'Quick 10' });
     }
   });
+
+  // Feature widgets (each fails independently)
+  const mount = (sel, load) => { const el = root.querySelector(sel); load().catch(e => { console.error(e); if (el) el.hidden = true; }); };
+  mount('.quests-slot', () => import('../quests.js').then(m => m.mountQuests(root.querySelector('.quests-slot'), { compact: true })));
+  mount('.garden-slot', () => import('../garden.js').then(m => m.mountGarden(root.querySelector('.garden-slot'), { size: 'small' })));
+  mount('.homework-slot', () => import('../homework.js').then(m => m.mountHomeworkSummary(root.querySelector('.homework-slot'))));
 
   // Continue reading the most recently opened PDF
   listFiles().then(files => {

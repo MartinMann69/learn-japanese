@@ -1,7 +1,7 @@
 // Full-screen practice sessions: multiple choice, reverse, typing, listening, writing, mixed.
 import { getState, save } from '../store.js';
 import { CHARS } from '../data/kana.js';
-import { recordAnswer, addXP, checkAchievements, srsFor } from '../gamify.js';
+import { recordAnswer, addXP, checkAchievements, srsFor, activity } from '../gamify.js';
 import { $, esc, shuffle, sfx, buzz, speak, canSpeak, confirmDialog } from '../ui.js';
 
 export const MODES = {
@@ -92,7 +92,7 @@ function closeOverlay() {
   window.dispatchEvent(new HashChangeEvent('hashchange')); // re-render the page underneath
 }
 
-window.addEventListener('popstate', () => { if (!$('#overlay').hidden) closeOverlay(); });
+window.addEventListener('popstate', () => { if (active && !$('#overlay').hidden) closeOverlay(); });
 
 let keyHandler = null;
 function onKey(e) { keyHandler?.(e); }
@@ -225,6 +225,7 @@ function answer(correct, { userGrade = false } = {}) {
   if (q.mode === 'write') st.writingDone++;
   st.bestCombo = Math.max(st.bestCombo, s.combo);
   save();
+  activity('answer', { kind: 'kana', correct, mode: q.mode });
   updateTop();
   if (getState().settings.autoSpeak && q.mode !== 'listen') speak(q.char.char);
   return ms;
@@ -447,6 +448,8 @@ function finish() {
   if (s.lesson) st.lessonsDone++;
   s.onComplete?.(s);
   save();
+  activity('session', { kind: 'kana', questions: s.asked, correct: s.correct, perfect });
+  if (s.lesson) activity('lesson', { kind: 'kana' });
   const bonus = 5 + (perfect ? 5 : 0);
   s.xp += bonus;
   addXP(bonus, 'session');
