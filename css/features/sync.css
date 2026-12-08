@@ -1,1 +1,71 @@
-/* sync feature styles */
+/* ============ Sync between devices (js/sync.js) ============ */
+.sync-card { overflow-wrap: anywhere; }
+.sync-intro { margin: 0 0 14px; line-height: 1.5; }
+
+/* ---- setup: 3 numbered steps ---- */
+.sync-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.sync-step {
+  display: flex; gap: 12px; align-items: flex-start;
+  background: var(--surface-2); border-radius: var(--radius-sm); padding: 12px;
+}
+.sync-num {
+  flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--accent); color: var(--accent-ink); font-weight: 800; font-size: .95rem; line-height: 1;
+}
+.sync-step-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.sync-step-body p { margin: 0; line-height: 1.5; }
+.sync-open { margin-top: 2px; }
+
+/* ---- token form ---- */
+.sync-label { cursor: pointer; }
+.sync-form { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.sync-input-row { display: flex; gap: 8px; width: 100%; }
+.sync-token {
+  flex: 1; min-width: 0; width: 100%;
+  border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 9px 12px;
+  font-family: ui-monospace, Consolas, monospace; font-size: 16px; /* 16px: no zoom-on-focus on iPhone */
+}
+.sync-token:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+.sync-token[aria-invalid="true"] { border-color: var(--danger); }
+.sync-token:disabled { opacity: .6; }
+.sync-eye[aria-pressed="true"] { background: var(--indigo-soft); border-color: transparent; }
+.sync-connect { align-self: flex-start; min-width: 120px; }
+
+.sync-error {
+  margin: 0; padding: 9px 12px; border-radius: var(--radius-sm); line-height: 1.45;
+  background: var(--danger-soft); color: var(--danger); font-size: .92rem; font-weight: 600;
+}
+.sync-error[hidden] { display: none; }
+.sync-note { margin: 14px 0 0; line-height: 1.55; }
+
+/* ---- connected: status line ---- */
+.sync-status {
+  display: flex; align-items: center; gap: 12px; padding: 12px; margin-bottom: 12px;
+  border-radius: var(--radius-sm); background: var(--surface-2);
+}
+.sync-status-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sync-status-text small { font-size: .85rem; }
+.sync-dot { flex: 0 0 auto; width: 12px; height: 12px; border-radius: 50%; background: var(--muted); }
+.sync-status.ok { background: var(--success-soft); }
+.sync-status.ok .sync-dot { background: var(--success); box-shadow: 0 0 0 4px color-mix(in srgb, var(--success) 22%, transparent); }
+.sync-status.err { background: var(--danger-soft); }
+.sync-status.err .sync-dot { background: var(--danger); }
+.sync-status.off .sync-dot { background: var(--gold); }
+.sync-status.busy { background: var(--indigo-soft); }
+.sync-status.busy .sync-dot { background: var(--indigo); animation: sync-pulse 1s ease-in-out infinite; }
+.sync-status + .sync-error { margin-bottom: 12px; }
+
+.sync-actions .btn { flex: 1 1 140px; }
+.sync-ico { display: inline-block; }
+.sync-now[aria-disabled="true"] { opacity: .7; cursor: progress; }
+.sync-now.is-busy .sync-ico, .sync-status.busy ~ .sync-actions .sync-ico { animation: sync-spin 1s linear infinite; }
+
+@keyframes sync-spin { to { transform: rotate(360deg); } }
+@keyframes sync-pulse { 50% { opacity: .35; } }
+
+@media (min-width: 560px) {
+  .sync-actions .btn { flex: 0 0 auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sync-ico, .sync-status.busy .sync-dot { animation: none !important; }
+}

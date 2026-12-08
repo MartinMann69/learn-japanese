@@ -13,7 +13,15 @@ function emit(evt, data) { (handlers[evt] || []).forEach(fn => { try { fn(data);
 //   activity('lesson',  { kind })            activity('card-created', { source })
 //   activity('pdf-study')                    activity('homework-done')
 //   activity('speed-score', { score, mode }) activity('kanji-written', { score })
+const SELF_COUNTED = new Set(['kana', 'kanji', 'vocab']); // these views bump stats.sessions themselves
 export function activity(type, data = {}) {
+  if (type === 'session' && !SELF_COUNTED.has(data.kind) && data.questions > 0) {
+    const st = getState().stats;
+    st.sessions++;
+    if (data.perfect) st.perfectSessions++;
+    save();
+    checkAchievements();
+  }
   emit('activity', { type, ...data });
 }
 

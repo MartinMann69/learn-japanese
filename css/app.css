@@ -133,7 +133,7 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: .9em; backgrou
 .gear svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .gear.active { color: var(--accent); border-color: var(--accent); }
 @media (max-width: 899px) { .tab[data-tab="settings"] { display: none; } }
-@media (min-width: 900px) { .gear { display: none; } }
+@media (min-width: 900px) { .icon-btn.gear { display: none; } }
 
 /* ---- status chips ---- */
 .chips { display: flex; gap: 6px; }
@@ -410,7 +410,7 @@ select, .form input, .form textarea, .search {
     linear-gradient(to right, transparent calc(50% - 1px), var(--line) calc(50% - 1px), var(--line) calc(50% + 1px), transparent calc(50% + 1px)),
     linear-gradient(to bottom, transparent calc(50% - 1px), var(--line) calc(50% - 1px), var(--line) calc(50% + 1px), transparent calc(50% + 1px));
 }
-.pad { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.pad { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; touch-action: none; cursor: crosshair; }
 .pad-guide { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--font-kana); font-size: min(62vw, 230px); line-height: 1; color: transparent; pointer-events: none; transition: color .25s; font-weight: 400; }
 .pad-guide.trace { color: color-mix(in srgb, var(--ink) 12%, transparent); }
 .pad-guide.reveal { color: color-mix(in srgb, var(--accent) 45%, transparent); }

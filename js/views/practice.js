@@ -1,7 +1,8 @@
 // Full-screen practice sessions: multiple choice, reverse, typing, listening, writing, mixed.
 import { getState, save } from '../store.js';
 import { CHARS } from '../data/kana.js';
-import { recordAnswer, addXP, checkAchievements, srsFor, activity } from '../gamify.js';
+import { recordAnswer, addXP, checkAchievements, srsFor, activity, registerAchievements } from '../gamify.js';
+import { scoreDrawing, createStrokeAnimator, preloadStrokes, userDrawingSVG, KANJIVG_URL } from '../strokes.js';
 import { $, esc, shuffle, sfx, buzz, speak, canSpeak, confirmDialog } from '../ui.js';
 
 export const MODES = {
@@ -340,7 +341,21 @@ function renderType(char) {
 }
 
 // ---------------- writing ----------------
+// Draw from memory. Single kana are checked automatically against KanjiVG stroke data (count, order,
+// direction, shape); combos or offline fall back to an honest self-grade.
+
+registerAchievements([
+  { id: 'stroke-first', icon: '✍️', name: 'Clean strokes', desc: 'Pass an automatic stroke check without hints', test: (s, ctx) => !!ctx?.strokePass },
+  { id: 'stroke-95', icon: '🖋️', name: 'Textbook hand', desc: 'Score 95 or more in a stroke check', test: (s, ctx) => !!ctx?.strokePass && ctx.strokeScore >= 95 },
+  { id: 'stroke-run-10', icon: '🎏', name: 'Steady brush', desc: 'Pass 10 stroke checks in a row in one session', test: (s, ctx) => (ctx?.strokeRun || 0) >= 10 },
+]);
+
+const STROKE_CHECK_TIMEOUT = 7000;
+const withTimeout = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]).catch(() => null);
+
 function renderWrite(char) {
+  const q = active.current;
+  const single = [...char.char].length === 1;
   $('.p-stage').innerHTML = `
     <div class="q write-q">
       <p class="eyebrow">Write this ${char.script === 'h' ? 'hiragana' : 'katakana'}</p>
@@ -348,13 +363,20 @@ function renderWrite(char) {
         <button class="icon-btn write-hear" aria-label="Hear it">🔊</button></div>
       <div class="pad-wrap">
         <div class="pad-guide" lang="ja" aria-hidden="true">${char.char}</div>
-        <canvas class="pad"></canvas>
+        <canvas class="pad" role="img" aria-label="Drawing area: write ${esc(char.romaji)} here"></canvas>
+        <div class="stroke-hint-layer" aria-hidden="true"></div>
       </div>
       <div class="write-tools">
-        <button class="btn ghost w-clear">Clear</button>
+        <span class="stroke-tools-left">
+          <button class="btn ghost w-undo" aria-label="Undo last stroke" title="Undo (Z)" disabled>↶</button>
+          <button class="btn ghost w-clear" title="Clear (Delete)">Clear</button>
+        </span>
+        <button class="btn ghost stroke-hint-btn w-hint" title="Show stroke order (H)">Show strokes</button>
         <label class="toggle small"><input type="checkbox" class="w-trace"><span>Trace guide</span></label>
-        <button class="btn primary w-reveal">Check</button>
       </div>
+      <p class="stroke-hint-note muted small" hidden></p>
+      <button class="btn primary big stroke-check w-reveal">Show me</button>
+      <div class="stroke-result" hidden></div>
       <div class="write-grade" hidden>
         <p class="muted">Compare your drawing with the character. Be honest 🙂</p>
         <div class="grade-btns">
@@ -363,77 +385,314 @@ function renderWrite(char) {
         </div>
       </div>
     </div>`;
-  const wrap = $('.pad-wrap'), canvas = $('.pad'), guide = $('.pad-guide');
-  const pad = drawingPad(canvas, wrap);
+  const wrap = $('.pad-wrap'), canvas = $('.pad'), guide = $('.pad-guide'), layer = $('.stroke-hint-layer');
+  const hintBtn = $('.w-hint'), undoBtn = $('.w-undo'), checkBtn = $('.w-reveal'), note = $('.stroke-hint-note');
+  let phase = 'draw';      // draw → checking → result | grade
+  // With nothing drawn, the main button gives up and shows the answer — say so instead of "Check".
+  const pad = drawingPad(canvas, wrap, { onChange: n => {
+    undoBtn.disabled = !n || phase !== 'draw';
+    if (phase === 'draw') checkBtn.textContent = n ? 'Check' : 'Show me';
+  } });
+  let hinted = false;      // "Show strokes" used → can't count as remembered
+  let traced = false;      // trace guide switched on at any point (same rule)
+  let hintAnimP = null, hintAnim = null, hintFade = 0;
+  const stale = () => !active || active.current !== q || !canvas.isConnected;
+  const assisted = () => hinted || traced;
+  const showNote = text => { note.textContent = text; note.hidden = false; };
+
+  // Warm the stroke data so Check and the hint feel instant (works offline once cached by the service worker).
+  preloadStrokes(char.char).then(ok => {
+    if (ok || stale()) return;
+    hintBtn.disabled = true;
+    hintBtn.title = 'Stroke order needs an internet connection the first time';
+  });
+
   $('.write-hear').addEventListener('click', () => speak(char.char));
-  $('.w-clear').addEventListener('click', pad.clear);
-  $('.w-trace').addEventListener('change', e => guide.classList.toggle('trace', e.target.checked));
-  const reveal = () => {
-    guide.classList.add('reveal');
-    $('.write-tools').hidden = true;
-    $('.write-grade').hidden = false;
-    pad.lock();
-    speak(char.char);
+  $('.w-clear').addEventListener('click', () => phase === 'draw' && pad.clear());
+  undoBtn.addEventListener('click', () => phase === 'draw' && pad.undo());
+  $('.w-trace').addEventListener('change', e => {
+    guide.classList.toggle('trace', e.target.checked);
+    if (e.target.checked) traced = true;
+    if (e.target.checked) showNote('Tracing is great practice — it just won’t count as remembered.');
+  });
+
+  // Plays the animated stroke order over the pad (pointer-events pass through, so drawing still works).
+  const getAnim = () => (hintAnimP ||= createStrokeAnimator(layer, char.char, { showNumbers: true }).then(a => (hintAnim = a)));
+  const showHint = async () => {
+    if (phase !== 'draw' || hintBtn.disabled) return;
+    hintBtn.disabled = true;
+    const anim = await getAnim();
+    // Checked (or moved on) while the data was loading → the hint was never seen, so it doesn't count.
+    if (stale() || phase !== 'draw') return;
+    if (!anim) {
+      hintBtn.title = 'Stroke order unavailable offline';
+      showNote('Stroke order isn’t available right now (offline?). Try the trace guide instead.');
+      return;
+    }
+    // Only a hint that was actually shown stops the answer counting as remembered.
+    hinted = true;
+    showNote('Hint used — this one won’t count as remembered, but keep practising!');
+    clearTimeout(hintFade);
+    layer.classList.add('on');
+    hintBtn.textContent = 'Replay strokes';
+    const t0 = Date.now();
+    await anim.play();
+    if (stale()) return;
+    hintBtn.disabled = phase !== 'draw';
+    // Reduced motion shows everything at once → keep it up longer so it can be studied.
+    const hold = Date.now() - t0 < 300 ? 4500 : 1600;
+    hintFade = setTimeout(() => { if (phase === 'draw') layer.classList.remove('on'); }, hold);
   };
-  $('.w-reveal').addEventListener('click', reveal);
+  hintBtn.addEventListener('click', showHint);
+
+  // Hide the drawing tools once the answer is being checked.
+  const closeTools = () => {
+    $('.write-tools').hidden = true;
+    checkBtn.hidden = true;
+    note.hidden = true;
+    pad.lock();
+  };
+
+  // Nothing drawn → treat as "I don't know": show how it's written.
+  const giveUp = async () => {
+    phase = 'result';
+    closeTools();
+    answer(false, { userGrade: true });
+    active.strokeRun = 0;
+    const anim = await getAnim();
+    if (stale()) return;
+    if (anim) { clearTimeout(hintFade); layer.classList.add('on'); anim.play(); }
+    else guide.classList.add('reveal');
+    showNote('No problem — here’s how it’s written. It will come back soon.');
+    writeContinue(nextQuestion);
+  };
+
+  // Fallback: honest self-grade (combos, offline, or stroke data missing).
+  const selfGrade = async () => {
+    phase = 'grade';
+    closeTools();
+    $('.write-grade').hidden = false;
+    speak(char.char);
+    keyHandler = e => {
+      if (e.key === '1' || e.key === 'ArrowLeft') grade(false);
+      if (e.key === '2' || e.key === 'ArrowRight' || e.key === 'Enter') grade(true);
+    };
+    const anim = await getAnim();
+    if (stale() || phase !== 'grade') return;
+    if (anim) { clearTimeout(hintFade); layer.classList.add('on'); anim.play(); }
+    else guide.classList.add('reveal');
+  };
   const grade = ok => {
-    const traced = $('.w-trace').checked;
-    // Traced answers still count as practice but not as a memory success.
-    answer(ok && !traced, { userGrade: true });
+    if (phase !== 'grade' || q.answered) return;
+    phase = 'done';
+    // Traced / hinted answers still count as practice but not as a memory success.
+    answer(ok && !assisted(), { userGrade: true });
     nextQuestion();
   };
   $('.w-yes').addEventListener('click', () => grade(true));
   $('.w-no').addEventListener('click', () => grade(false));
+
+  const check = async () => {
+    if (phase !== 'draw' || q.answered) return;
+    const strokes = pad.getStrokes();
+    if (!strokes.length) return giveUp();
+    phase = 'checking';
+    pad.lock();
+    undoBtn.disabled = true;
+    checkBtn.disabled = true;
+    checkBtn.textContent = 'Checking…';
+    const res = single ? await withTimeout(scoreDrawing(char.char, strokes), STROKE_CHECK_TIMEOUT) : null;
+    if (stale()) return;
+    checkBtn.disabled = false;
+    checkBtn.textContent = 'Check';
+    if (!res || res.reason === 'empty') return selfGrade();
+    showResult(res, strokes);
+  };
+  checkBtn.addEventListener('click', check);
+
+  // Auto-check result: your drawing vs the animated model, score and feedback.
+  const showResult = async (res, strokes) => {
+    phase = 'result';
+    closeTools();
+    clearTimeout(hintFade);
+    hintAnim?.stop();
+    layer.classList.remove('on');
+    wrap.hidden = true;
+    const help = assisted();
+    const counts = res.pass && !help;
+    const canOverride = !res.pass && !help && (res.reason === 'count' || res.reason === 'shape');
+    const title = res.pass ? (help ? 'Good shape — with help' : 'Correct!')
+      : ({ count: 'Stroke count is off', order: 'Check the stroke order', direction: 'Check the stroke direction' })[res.reason] || 'Not quite';
+    const box = $('.stroke-result');
+    box.hidden = false;
+    box.innerHTML = `
+      <div class="stroke-compare">
+        <figure class="stroke-pane">
+          <div class="stroke-pane-box stroke-mine">${userDrawingSVG(strokes, { perStroke: res.perStroke, label: 'Your drawing' })}</div>
+          <figcaption>Yours</figcaption>
+        </figure>
+        <figure class="stroke-pane">
+          <div class="stroke-pane-box stroke-model"></div>
+          <figcaption><span lang="ja">${char.char}</span>&nbsp;stroke order
+            <button class="icon-btn stroke-replay" aria-label="Replay stroke order" title="Replay (R)" hidden>↻</button></figcaption>
+        </figure>
+      </div>
+      <div class="stroke-verdict ${res.pass ? (help ? 'is-assisted' : 'is-pass') : 'is-fail'}" role="status">
+        <div class="stroke-score" aria-label="Score ${res.score} out of 100"><b>${res.score}</b><small>/100</small></div>
+        <div class="stroke-verdict-body">
+          <b>${esc(title)}</b>
+          <p>${esc(res.feedback)}</p>
+          ${res.pass && help ? `<p class="muted small">You used a hint, so it won’t count as remembered this time.</p>` : ''}
+        </div>
+      </div>
+      ${canOverride ? `<button class="btn ghost small stroke-override" title="O">I think I got it right</button>` : ''}
+      <p class="stroke-credit">Stroke data: <a href="${KANJIVG_URL}" target="_blank" rel="noopener">KanjiVG</a></p>`;
+
+    // Record the answer. When the override is on offer, wait for the learner's choice (Continue = wrong).
+    const commit = ok => {
+      if (q.answered) return;
+      answer(ok, { userGrade: true });
+      if (ok && res.pass && !help) {
+        active.strokeRun = (active.strokeRun || 0) + 1;
+        checkAchievements({ strokePass: true, strokeScore: res.score, strokeRun: active.strokeRun });
+      } else active.strokeRun = 0;
+    };
+    if (!canOverride) commit(counts);
+
+    const override = () => {
+      if (q.answered) return;
+      commit(true); // some handwriting legitimately differs from the reference
+      keyHandler = null;
+      nextQuestion();
+    };
+    box.querySelector('.stroke-override')?.addEventListener('click', override);
+
+    const model = box.querySelector('.stroke-model');
+    const replayBtn = box.querySelector('.stroke-replay');
+    let anim = null;
+    const replay = () => anim?.play();
+    writeContinue(() => { commit(false); nextQuestion(); }, e => {
+      if ((e.key === 'o' || e.key === 'O') && canOverride) override();
+      if (e.key === 'r' || e.key === 'R') replay();
+    });
+    anim = await createStrokeAnimator(model, char.char, { showNumbers: true });
+    if (stale()) { anim?.destroy(); return; }
+    if (!anim) { model.innerHTML = `<span class="stroke-pane-fallback" lang="ja">${char.char}</span>`; return; }
+    res.perStroke.forEach(p => { if (!p.ok) anim.mark(p.index, 'bad'); });
+    replayBtn.hidden = false;
+    replayBtn.addEventListener('click', replay);
+    anim.play();
+  };
+
   keyHandler = e => {
-    if ($('.write-grade').hidden) { if (e.key === 'Enter') reveal(); if (e.key === 'Backspace' || e.key === 'Delete') pad.clear(); }
-    else { if (e.key === '1' || e.key === 'ArrowLeft') grade(false); if (e.key === '2' || e.key === 'ArrowRight' || e.key === 'Enter') grade(true); }
+    if (phase !== 'draw') return;
+    const k = e.key;
+    if (k === 'Enter') { e.preventDefault(); check(); }
+    else if (k === 'Backspace' || k === 'Delete') { e.preventDefault(); pad.clear(); }
+    else if (k === 'z' || k === 'Z') { e.preventDefault(); pad.undo(); }
+    else if (k === 'h' || k === 'H') showHint();
   };
 }
 
-function drawingPad(canvas, wrap) {
+// Continue bar for the write result (Enter/Space continue; extra keys e.g. O = override, R = replay).
+function writeContinue(onGo, extraKeys = null) {
+  const bar = document.createElement('div');
+  bar.className = 'p-continue';
+  bar.innerHTML = `<button class="btn primary big">Continue</button>`;
+  $('.p-stage').appendChild(bar);
+  const btn = bar.querySelector('button');
+  let gone = false;
+  const go = () => { if (gone) return; gone = true; keyHandler = null; onGo(); };
+  btn.addEventListener('click', go);
+  keyHandler = null;
+  setTimeout(() => {
+    if (!btn.isConnected || gone) return;
+    keyHandler = e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); }
+      else extraKeys?.(e);
+    };
+    btn.focus({ preventScroll: true });
+  }, 200);
+}
+
+// Canvas drawing pad. Records strokes normalised to 0..1 of the (square) pad so they survive resizes
+// and can be scored. One pointer at a time (palm / second finger ignored).
+function drawingPad(canvas, wrap, { onChange = null } = {}) {
   const ctx = canvas.getContext('2d');
-  let drawing = false, locked = false, last = null;
-  const strokes = [];
-  const resize = () => {
-    const r = wrap.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = r.width * dpr; canvas.height = r.height * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    redraw();
-  };
+  // The generic `.pad` utility class in app.css adds padding; on a canvas that shrinks the drawing surface
+  // inside its box, so lines would land away from the finger. The pad must have none.
+  canvas.style.padding = '0';
+  let locked = false, pointer = null, w = 1, h = 1;
+  const strokes = []; // [[{x, y}]] in 0..1
+  const changed = () => onChange?.(strokes.length);
   const style = () => {
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim() || '#222';
-    ctx.lineWidth = Math.max(6, canvas.clientWidth / 28);
+    ctx.lineWidth = Math.max(6, w / 28);
   };
+  const line = (a, b) => { ctx.beginPath(); ctx.moveTo(a.x * w, a.y * h); ctx.lineTo(b.x * w + (a === b ? 0.1 : 0), b.y * h); ctx.stroke(); };
   const redraw = () => {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.clearRect(0, 0, w, h);
     style();
     for (const s of strokes) {
       ctx.beginPath();
-      s.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
-      if (s.length === 1) ctx.lineTo(s[0].x + 0.1, s[0].y);
+      s.forEach((p, i) => (i ? ctx.lineTo(p.x * w, p.y * h) : ctx.moveTo(p.x * w, p.y * h)));
+      if (s.length === 1) ctx.lineTo(s[0].x * w + 0.1, s[0].y * h);
       ctx.stroke();
     }
   };
-  const pos = e => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const resize = () => {
+    if (!wrap.isConnected) return ro.disconnect();
+    const r = wrap.getBoundingClientRect();
+    if (!r.width || !r.height) return; // hidden
+    const dpr = window.devicePixelRatio || 1;
+    w = canvas.clientWidth || r.width; h = canvas.clientHeight || r.height;
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    redraw();
+  };
+  const clamp = v => Math.max(0, Math.min(1, v));
+  const pos = e => {
+    const r = canvas.getBoundingClientRect();
+    return { x: clamp((e.clientX - r.left) / (r.width || 1)), y: clamp((e.clientY - r.top) / (r.height || 1)) };
+  };
   canvas.addEventListener('pointerdown', e => {
-    if (locked) return;
-    drawing = true; canvas.setPointerCapture(e.pointerId);
-    last = pos(e); strokes.push([last]); redraw();
+    if (locked || pointer !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    e.preventDefault();
+    pointer = e.pointerId;
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
+    const p = pos(e);
+    strokes.push([p]);
+    style(); line(p, p);
+    changed();
   });
   canvas.addEventListener('pointermove', e => {
-    if (!drawing) return;
-    const p = pos(e);
-    strokes[strokes.length - 1].push(p);
-    style(); ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke();
-    last = p;
+    if (e.pointerId !== pointer) return;
+    const s = strokes[strokes.length - 1];
+    if (!s) return;
+    const events = e.getCoalescedEvents?.() || [];
+    for (const ev of events.length ? events : [e]) {
+      const p = pos(ev), last = s[s.length - 1];
+      if (Math.abs(p.x - last.x) + Math.abs(p.y - last.y) < 0.003) continue; // skip tiny jitter
+      s.push(p);
+      line(last, p); // style was set on pointerdown / redraw
+    }
   });
-  const end = () => { drawing = false; };
+  const end = e => { if (e.pointerId === pointer) { pointer = null; changed(); } };
   canvas.addEventListener('pointerup', end);
   canvas.addEventListener('pointercancel', end);
-  new ResizeObserver(resize).observe(wrap);
-  return { clear() { strokes.length = 0; redraw(); }, lock() { locked = true; } };
+  canvas.addEventListener('lostpointercapture', end);
+  const ro = new ResizeObserver(resize);
+  ro.observe(wrap);
+  return {
+    // Clearing mid-stroke (Delete key, or a second finger on Clear) also ends the stroke being drawn.
+    clear() { if (locked) return; pointer = null; strokes.length = 0; redraw(); changed(); },
+    undo() { if (locked || pointer !== null) return; strokes.pop(); redraw(); changed(); },
+    lock() { locked = true; pointer = null; },
+    unlock() { locked = false; },
+    getStrokes: () => strokes.map(s => s.map(p => ({ x: p.x, y: p.y }))),
+    get count() { return strokes.length; },
+  };
 }
 
 // ---------------- results ----------------

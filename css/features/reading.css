@@ -1,1 +1,138 @@
-/* reading feature styles */
+/* reading feature styles (js/views/reading.js) — all classes prefixed .reading- */
+
+/* ---------- hero ---------- */
+.reading-hero { display: flex; flex-direction: column; gap: 14px; }
+.reading-hero-head { display: flex; align-items: center; gap: 14px; }
+.reading-hero-head > div { min-width: 0; }
+.reading-hero-head p { margin: 2px 0 0; }
+.reading-hero-icon {
+  flex: 0 0 auto; width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center;
+  background: var(--indigo-soft); color: var(--indigo); font-size: 2rem; font-weight: 600; line-height: 1;
+}
+.reading-hero-title { font-size: 1.2rem; font-weight: 800; }
+.reading-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.reading-stats .stat { text-align: center; background: var(--surface-2); border-color: transparent; padding: 10px 4px; }
+.reading-stats .stat b small { font-size: .8rem; font-weight: 700; color: var(--muted); }
+.reading-start { width: 100%; text-align: center; }
+.reading-next { margin: 0; color: var(--muted); text-align: center; }
+.reading-next [lang="ja"], .reading-hint [lang="ja"], .reading-hero .empty-note [lang="ja"] { font-weight: 700; color: var(--ink); }
+
+/* ---------- level tabs ---------- */
+.reading-levels .seg-btn [lang="ja"] { font-size: 1rem; line-height: 1.3; }
+.reading-levels .seg-btn { min-width: 0; }
+@media (max-width: 380px) { .reading-levels .seg-btn [lang="ja"] { font-size: .9rem; } .reading-levels { gap: 3px; } }
+
+/* ---------- level panel & list ---------- */
+.reading-level { display: flex; flex-direction: column; gap: 10px; }
+.reading-level-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.reading-level-info { flex: 1 1 200px; min-width: 0; }
+.reading-level-info .section-title { margin: 0 0 2px; }
+.reading-level-info p { margin: 0; }
+.reading-level-head .btn { flex: 0 0 auto; }
+.reading-furi-toggle { align-self: flex-start; }
+.reading-hint {
+  margin: 0; padding: 10px 14px; border-radius: var(--radius-sm); background: var(--gold-soft);
+  font-size: .92rem; line-height: 1.5;
+}
+.reading-hint .link { margin-left: 4px; white-space: nowrap; }
+
+.reading-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+@media (min-width: 760px) { .reading-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.reading-item-btn {
+  width: 100%; min-height: 56px; display: flex; align-items: center; gap: 10px; text-align: left;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 14px;
+  box-shadow: var(--shadow); transition: border-color .15s, transform .08s;
+}
+.reading-item-btn:hover { border-color: var(--indigo); }
+.reading-item-btn:active { transform: scale(.99); }
+.reading-item-text { flex: 1; min-width: 0; font-size: 1.25rem; line-height: 1.9; overflow-wrap: anywhere; }
+.reading-item-text rt { font-size: .5em; color: var(--muted); }
+.reading-item-mark { flex: 0 0 auto; font-weight: 800; color: var(--muted); font-size: 1.1rem; min-width: 1.2em; text-align: center; }
+.reading-item.is-read .reading-item-btn { background: var(--success-soft); border-color: color-mix(in srgb, var(--success) 35%, var(--line)); }
+.reading-item.is-read .reading-item-mark { color: var(--success); }
+/* Locked: the sentence is blurred, tapping shows what to learn. */
+.reading-item.locked .reading-item-btn { background: var(--surface-2); box-shadow: none; border-style: dashed; }
+.reading-item.locked .reading-item-text { filter: blur(5px); opacity: .55; user-select: none; }
+.reading-item.locked .reading-item-mark { font-size: 1rem; }
+
+/* Furigana off: hide the reading line (ruby collapses, no gap left behind). */
+.reading-no-furi rt { display: none; }
+.reading-sentence rp, .reading-item-text rp, .reading-missed-ja rp { display: none; }
+
+/* ---------- reader (session card + browse modal) ---------- */
+.reading-card { gap: 12px; padding: 22px 16px; min-height: 200px; }
+.reading-card.is-revealed { border-color: var(--gold); background: var(--gold-soft); }
+.reading-sentence {
+  font-family: var(--font-kana); font-size: clamp(1.7rem, 7.5vw, 2.5rem); font-weight: 600; line-height: 2.1;
+  text-align: center; overflow-wrap: anywhere; word-break: normal; max-width: 100%;
+}
+.reading-sentence rt { font-size: .45em; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+.reading-part { display: inline; }
+.reading-word {
+  font: inherit; color: inherit; background: none; border: 0; padding: 0 .04em; margin: 0; cursor: pointer;
+  border-radius: 6px; text-decoration: underline dotted color-mix(in srgb, var(--indigo) 60%, transparent);
+  text-decoration-thickness: 2px; text-underline-offset: .22em; transition: background .15s;
+}
+.reading-word:hover { background: var(--indigo-soft); }
+.reading-word.on { background: var(--indigo-soft); color: var(--indigo); text-decoration-color: var(--indigo); }
+.reading-word:focus-visible { outline-offset: 0; }
+.reading-punct { display: inline; }
+.reading-romaji { font-size: 1.05rem; font-weight: 700; color: var(--indigo); letter-spacing: .01em; overflow-wrap: anywhere; }
+
+.reading-gloss {
+  width: 100%; display: flex; align-items: center; gap: 10px; text-align: left;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px;
+  animation: fade-in .15s ease;
+}
+.reading-gloss-main { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.reading-gloss-word { font-size: 1.5rem; font-weight: 600; line-height: 1.3; }
+.reading-gloss-read { color: var(--muted); font-size: .9rem; font-weight: 700; }
+.reading-gloss-read [lang="ja"] { font-size: 1rem; }
+.reading-gloss-mean { flex-basis: 100%; font-weight: 700; }
+.reading-gloss-say { width: 40px; height: 40px; }
+
+.reading-en { font-size: 1.1rem; font-weight: 800; color: var(--ink); }
+.reading-en-label { color: var(--muted); font-weight: 700; }
+
+.reading-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.reading-tool { min-height: 38px; padding: 6px 14px; color: var(--ink); }
+.reading-tool[aria-pressed="true"] { background: var(--indigo-soft); border-color: var(--indigo); color: var(--indigo); }
+.reading-tool:disabled { opacity: .45; cursor: not-allowed; }
+.reading-tool:disabled:hover { border-color: var(--line); color: var(--ink); }
+.reading-tip { margin: 0; text-align: center; }
+
+.reading-actions { display: flex; flex-direction: column; gap: 8px; }
+.reading-actions .btn { width: 100%; }
+
+/* Translation choices: full-width rows of English text. */
+.reading-choices { grid-template-columns: minmax(0, 1fr); }
+.reading-choices .choice { font-size: 1.02rem; font-weight: 700; min-height: 56px; padding: 12px 14px 12px 30px; text-align: left; line-height: 1.35; }
+@media (min-width: 700px) { .reading-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (hover: none) { .reading-choices .choice { padding-left: 14px; } }
+
+/* ---------- browse modal ---------- */
+.reading-modal { display: flex; flex-direction: column; gap: 12px; }
+.reading-card-modal {
+  display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center;
+  background: var(--surface-2); border-radius: var(--radius); padding: 16px 12px; min-height: 0;
+}
+.reading-card-modal .reading-sentence { font-size: clamp(1.5rem, 6.5vw, 2.1rem); }
+.reading-modal .modal-actions { flex-wrap: wrap; }
+
+/* ---------- results: missed sentences ---------- */
+.reading-missed { text-align: left; }
+.reading-missed h3 { font-size: .95rem; margin-bottom: 8px; text-align: center; }
+.reading-missed ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.reading-missed-item {
+  width: 100%; display: flex; flex-direction: column; gap: 2px; text-align: left;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 14px;
+}
+.reading-missed-item:hover { border-color: var(--indigo); }
+.reading-missed-ja { font-size: 1.2rem; line-height: 1.9; overflow-wrap: anywhere; }
+.reading-missed-ja rt { font-size: .5em; color: var(--muted); }
+.reading-missed-en { color: var(--muted); font-weight: 700; font-size: .9rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .reading-gloss { animation: none; }
+  .reading-item-btn, .reading-word { transition: none; }
+}

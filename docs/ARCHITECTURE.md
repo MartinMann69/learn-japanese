@@ -9,12 +9,14 @@ Plain HTML/CSS/JS (ES modules), **no build step, no npm packages**. Served as st
 | `js/store.js` | `getState()`, `save()`, `update(fn)`, `subscribe(fn)`, `dayKey(date?)` → `'YYYY-MM-DD'` (local), `daysBetween(a,b)`, `today()`, `replaceState(obj)`, `defaults()` |
 | `js/gamify.js` | `addXP(n, reason)`, `recordAnswer(srsId, correct, ms?)` (spaced repetition + stats + per-day counters), `srsFor(srsId)` → `{box 0..6, due, seen, correct, wrong, lastSeen}`, `MASTERY_LABELS`, `levelInfo()`, `liveStreak()` → `{count, doneToday, atRisk}`, `checkAchievements(ctx?)`, `registerAchievements([...])`, `on(evt, fn)` (returns unsubscribe), `activity(type, data)` |
 | `js/ui.js` | `$`, `$$`, `esc(str)` (**always escape user text**), `shuffle`, `toast(html, {icon})`, `modal(html)` → `{el, close}`, `confirmDialog(msg, {ok, danger})` → Promise<bool>, `confetti()`, `sfx.correct/wrong/combo/levelup/done()`, `buzz()`, `speak(text, rate?)` (Japanese TTS), `canSpeak()` |
-| `js/overlay.js` | `openSession({confirmClose, onClose})` → full-screen study session (see file header), `continueButton(session, onGo)` |
+| `js/overlay.js` | `openSession({confirmClose, onClose, closeText})` → full-screen study session (Esc / ✕ / back button close it; see file header), `continueButton(session, onGo)` |
 | `js/cards.js` | Flashcards: built-in decks (from `js/data/vocab.js`) + user decks. `listDecks()`, `getDeck(id)`, `createDeck(name, extra)`, `deckForPdf(pdfId, name)`, `renameDeck`, `deleteDeck`, `getCards(deckId)`, `allCards()`, `getCard(id)`, `addCard(deckId, {front, reading, romaji, back, notes, imageId})`, `updateCard`, `deleteCard`, `dueCards(deckIds?)`, `newCards(deckId)`, `deckProgress(deckId)`, `srsKey(card)` → `'c:'+id`, `saveImage(blob)` → imageId, `getImageURL(imageId)` |
 | `js/db.js` | IndexedDB: PDFs (`listFiles`, `getMeta`, `getBlob`, `updateMeta`…) and card images (`saveImage`, `getImage`, `deleteImage`) |
 | `js/data/kana.js` | `CHARS.h/k`, `ALL_CHARS`, `CHAR_BY_ID`, `rowsFor`, `charsForRows`, `LEARN_PATH` |
 | `js/lessons.js` | `learnedRows(script)` → row ids the user has been taught, `nextLesson`, `startLesson`, `startReview` |
 | `js/views/practice.js` | Kana practice engine (`startPractice`, `MODES`) |
+| `js/strokes.js` | KanjiVG stroke data, animator, handwriting scoring (see below; also exports `scoreStrokes`, `preloadStrokes`, `userDrawingSVG`, `KANJIVG_CREDIT`) |
+| `js/sync.js` | Gist sync; pure `mergeStates(a, b)`, `isSyncConnected()`, `syncNow()` |
 
 ### Routing
 Hash routes `#/name/param…`. `js/app.js` maps names to view modules. Each view exports `render(root, params)` (may return a cleanup function) and optionally `summary()` → short string for the Study hub card. `root` is a fresh `<div class="view view-NAME">` each time; re-render by calling your own draw function, not `render` again (listeners on `root` would stack).
@@ -37,7 +39,11 @@ Routes: `home kana study vocab kanji reading speak speed materials homework prog
 
 Rules for sync-friendliness: records that can be edited on two devices carry `updatedAt` (ms). Deleting a record writes `state.deleted[id] = Date.now()`. Never store large blobs in state (images/PDFs go to IndexedDB). Call `save()` after mutating.
 
-**SRS id prefixes** (keys in `state.srs`): kana `h:あ` / `k:ア`, cards `c:<cardId>`, kanji `kj:<kanji>`.
+**SRS id prefixes** (keys in `state.srs`): kana `h:あ` / `k:ア`, cards `c:<cardId>`, kanji `kj:<kanji>`, reading sentences `rd:<sentenceId>`.
+
+Feature state shapes: `kanji = { learnedGroups: [], added: { [kanji]: ts }, written, lessons }`, `homework[id].xpGiven` (sync keeps it true once paid), `speed = { best: {mode: n}, history: {mode: [{score, at}]}, games, updatedAt }`, `quests` (see quests.js `mergeQuests`), `settings.changedAt/updatedAt` are written by sync.js (ignore them elsewhere).
+
+**Session counters:** kana, kanji and vocab update `stats.sessions/perfectSessions` themselves; for every other kind `activity('session', …)` does it centrally in gamify.js.
 
 ### Activity events
 Every learning feature reports what happens via `activity(type, data)` from gamify; quests/garden listen with `on('activity', e => …)` where `e = { type, ...data }`.

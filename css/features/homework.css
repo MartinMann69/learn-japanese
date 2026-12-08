@@ -1,1 +1,98 @@
-/* homework feature styles */
+/* ============ homework feature (.hw-) ============ */
+
+/* ---- shared: round checkbox + due label ---- */
+.hw-check { flex: 0 0 auto; display: grid; place-items: center; width: 44px; height: 44px; margin: -6px -4px -6px -8px; cursor: pointer; position: relative; }
+.hw-check input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.hw-box { width: 26px; height: 26px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--muted) 55%, var(--line)); background: var(--surface); display: grid; place-items: center; transition: background .15s, border-color .15s, transform .15s; }
+.hw-box::after { content: ""; width: 7px; height: 12px; border: solid #fff; border-width: 0 3px 3px 0; transform: translateY(-1px) rotate(45deg) scale(0); transition: transform .15s; }
+.hw-check:hover .hw-box { border-color: var(--success); }
+.hw-check input:focus-visible + .hw-box { outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; }
+.hw-check input:checked + .hw-box { background: var(--success); border-color: var(--success); transform: scale(1.08); }
+.hw-check input:checked + .hw-box::after { transform: translateY(-1px) rotate(45deg) scale(1); }
+
+.hw-due { display: inline-block; border-radius: 999px; padding: 1px 9px; font-size: .78rem; font-weight: 800; background: var(--surface-2); color: var(--muted); white-space: nowrap; }
+.hw-due.s-overdue { background: var(--danger-soft); color: var(--danger); }
+.hw-due.s-today { background: var(--accent-soft); color: var(--accent); }
+.hw-due.s-tomorrow { background: var(--gold-soft); color: color-mix(in srgb, var(--gold) 70%, var(--ink)); }
+.hw-due.s-week { background: var(--indigo-soft); color: var(--indigo); }
+.hw-due.s-done { background: var(--success-soft); color: var(--success); }
+
+/* ---- page: quick add ---- */
+.hw-add { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px; }
+.hw-add-title { flex: 1 1 260px; min-width: 0; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 10px 12px; font-size: 1rem; }
+.hw-add-row { display: flex; gap: 8px; align-items: center; flex: 1 1 auto; min-width: 0; justify-content: flex-end; }
+.hw-add-due { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: .85rem; color: var(--muted); flex: 1 1 auto; min-width: 0; }
+.hw-add-due input { flex: 1 1 auto; min-width: 0; width: 100%; max-width: 170px; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 8px 10px; color: var(--ink); }
+.hw-add .btn.primary { white-space: nowrap; }
+@media (min-width: 640px) { .hw-add-row { flex: 0 0 auto; } .hw-add-due { flex: 0 0 auto; } }
+
+/* ---- page: list ---- */
+.hw-list { display: flex; flex-direction: column; gap: 14px; }
+.hw-stats { margin: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.hw-stats b { color: var(--ink); }
+.hw-group .section-title { margin-top: 0; }
+.hw-g-overdue > .section-title { color: var(--danger); }
+.hw-g-done > summary { cursor: pointer; list-style: none; user-select: none; }
+.hw-g-done > summary::-webkit-details-marker { display: none; }
+.hw-g-done > summary::before { content: "▸"; color: var(--muted); transition: transform .15s; display: inline-block; }
+.hw-g-done[open] > summary::before { transform: rotate(90deg); }
+.hw-g-done > p { margin: 8px 0 0; }
+
+.hw-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.hw-item { position: relative; display: flex; align-items: flex-start; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 10px 12px 12px; box-shadow: var(--shadow); transition: opacity .3s, transform .3s; }
+.hw-item.s-overdue { border-left: 4px solid var(--danger); }
+.hw-item.s-today { border-left: 4px solid var(--accent); }
+.hw-item.s-tomorrow { border-left: 4px solid var(--gold); }
+.hw-item.s-done { background: var(--surface-2); box-shadow: none; }
+.hw-item.s-done .hw-title { text-decoration: line-through; color: var(--muted); }
+.hw-item.is-leaving { opacity: .55; transform: scale(.985); }
+.hw-item.is-leaving.is-checked .hw-title { text-decoration: line-through; }
+
+.hw-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.hw-title { border: 0; background: none; padding: 0; text-align: left; font-weight: 800; font-size: 1rem; line-height: 1.35; overflow-wrap: anywhere; cursor: pointer; }
+.hw-title:hover { color: var(--accent); }
+.hw-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+/* long labels ("Overdue · was due … (12 days ago)") must wrap on 360px phones instead of overflowing */
+.hw-meta .hw-due { white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
+.hw-pdf { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-width: 0; border-radius: 999px; padding: 1px 9px; font-size: .78rem; font-weight: 700; background: var(--danger-soft); color: var(--danger); text-decoration: none; overflow: hidden; white-space: nowrap; }
+.hw-pdf-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+a.hw-pdf:hover { text-decoration: underline; }
+.hw-pdf.is-missing { background: var(--surface-2); color: var(--muted); }
+.hw-notes { margin: 0; color: var(--muted); font-size: .88rem; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+
+/* ---- item menu (details/summary dropdown) ---- */
+.hw-menu { position: relative; flex: 0 0 auto; margin: -4px -2px -4px 0; }
+.hw-menu > summary { list-style: none; cursor: pointer; border-color: transparent; background: transparent; font-weight: 800; color: var(--muted); }
+.hw-menu > summary::-webkit-details-marker { display: none; }
+.hw-menu > summary:hover, .hw-menu[open] > summary { background: var(--surface-2); color: var(--ink); }
+.hw-menu-pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 15; min-width: 190px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-lg); padding: 6px; display: flex; flex-direction: column; animation: fade-in .12s ease; }
+.hw-menu.up .hw-menu-pop { top: auto; bottom: calc(100% + 4px); }
+.hw-menu-pop button { border: 0; background: none; text-align: left; padding: 10px 12px; border-radius: 10px; font-weight: 700; white-space: nowrap; }
+.hw-menu-pop button:hover, .hw-menu-pop button:focus-visible { background: var(--surface-2); }
+.hw-menu-pop .hw-danger { color: var(--danger); }
+
+/* ---- empty states ---- */
+.hw-empty { padding: 32px 18px; }
+.hw-empty p { margin: 0; max-width: 420px; }
+.hw-empty-icon { font-size: 2.6rem; line-height: 1; }
+.hw-allclear { font-weight: 700; }
+
+/* ---- calendar chooser + edit form ---- */
+.hw-cal-what { margin: 0 0 14px; overflow-wrap: anywhere; }
+.hw-cal-options { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.hw-cal-options small { margin-bottom: 8px; line-height: 1.35; }
+.hw-form select { width: 100%; font-weight: 400; font-size: 1rem; }
+.hw-form label small { font-weight: 500; }
+
+/* ---- home widget ---- */
+.hw-mini { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.hw-mini-item { display: flex; align-items: center; gap: 6px; padding: 4px 0; border-bottom: 1px solid var(--line); transition: opacity .3s; }
+.hw-mini-item:last-child { border-bottom: 0; }
+.hw-mini-item.is-leaving { opacity: .4; }
+.hw-mini-item.is-leaving .hw-mini-body b { text-decoration: line-through; }
+.hw-mini-body { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; text-decoration: none; padding: 6px 0; }
+.hw-mini-body b { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.hw-mini-more { margin: 0 0 8px; }
+.hw-mini-done { margin: 0 0 10px; font-weight: 700; }
+.hw-all { color: var(--accent); font-weight: 800; text-decoration: none; font-size: .92rem; }
+.hw-all:hover { text-decoration: underline; }

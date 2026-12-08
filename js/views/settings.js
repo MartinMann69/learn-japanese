@@ -88,7 +88,10 @@ export function render(root) {
       toast('Backup downloaded', { icon: '⬇️' });
     }
     if (b.classList.contains('reset')) {
-      if (await confirmDialog('Reset <b>all</b> progress, XP, streaks and achievements? This cannot be undone. (PDFs are kept.)', { ok: 'Reset everything', danger: true })) {
+      let synced = false;
+      try { synced = (await import('../sync.js')).isSyncConnected?.() || false; } catch {}
+      const warn = synced ? '<br><br>⚠️ Sync is on: disconnect sync on <b>all</b> your devices first, or your progress will come back from the other device.' : '';
+      if (await confirmDialog('Reset <b>all</b> progress, XP, streaks and achievements? This cannot be undone. (PDFs are kept.)' + warn, { ok: 'Reset everything', danger: true })) {
         resetAll();
         toast('Progress reset', { icon: '🧹' });
         draw();

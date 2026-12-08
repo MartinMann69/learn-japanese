@@ -11,7 +11,7 @@ import { $, esc, confirmDialog, confetti, sfx } from './ui.js';
 
 let current = null;
 
-export function openSession({ confirmClose = () => false, onClose = null } = {}) {
+export function openSession({ confirmClose = () => false, onClose = null, closeText = 'Stop this session? Everything you answered so far is already saved.' } = {}) {
   if (current) current._teardown(true);
   const ov = $('#overlay');
   ov.hidden = false;
@@ -29,7 +29,10 @@ export function openSession({ confirmClose = () => false, onClose = null } = {})
   history.pushState({ overlay: true }, '');
 
   let keyHandler = null;
-  const onKey = e => keyHandler?.(e);
+  const onKey = e => {
+    if (e.key === 'Escape' && !document.querySelector('.modal-backdrop')) { e.preventDefault(); requestClose(); return; }
+    keyHandler?.(e);
+  };
   document.addEventListener('keydown', onKey);
 
   const api = {
@@ -81,10 +84,16 @@ export function openSession({ confirmClose = () => false, onClose = null } = {})
 
   const onPop = () => api._teardown();
   window.addEventListener('popstate', onPop);
-  $('.p-close', ov).addEventListener('click', async () => {
-    if (confirmClose() && !(await confirmDialog('Stop this session? Everything you answered so far is already saved.', { ok: 'Stop' }))) return;
-    api.close();
-  });
+  let asking = false;
+  async function requestClose() {
+    if (asking) return;
+    asking = true;
+    try {
+      if (confirmClose() && !(await confirmDialog(closeText, { ok: 'Stop' }))) return;
+      if (current === api) api.close();
+    } finally { asking = false; }
+  }
+  $('.p-close', ov).addEventListener('click', requestClose);
   current = api;
   return api;
 }

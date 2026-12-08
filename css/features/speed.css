@@ -1,1 +1,113 @@
-/* speed feature styles */
+/* speed feature styles — 60-second challenge (js/views/speed.js) */
+
+/* ---------- start screen ---------- */
+.speed-hero { display: flex; flex-direction: column; gap: 14px; }
+.speed-hero-top { display: flex; align-items: center; gap: 12px; }
+.speed-hero-icon { font-size: 2.2rem; line-height: 1; flex: 0 0 auto; }
+.speed-hero-title { font-size: 1.15rem; font-weight: 800; margin: 0; }
+.speed-hero-top p { margin: 2px 0 0; }
+.speed-rules { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.speed-rules li { background: var(--surface-2); border-radius: var(--radius-sm); padding: 8px 6px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; }
+.speed-rules b { font-size: 1.05rem; font-weight: 800; white-space: nowrap; }
+.speed-rules span { font-size: .74rem; color: var(--muted); font-weight: 700; line-height: 1.25; }
+.speed-neg { color: var(--danger); }
+
+.speed-modes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); gap: 10px; }
+.speed-mode {
+  border: 2px solid var(--line); background: var(--surface); border-radius: var(--radius); padding: 12px 8px; min-height: 104px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; box-shadow: var(--shadow);
+  transition: border-color .15s, background .15s, transform .08s; min-width: 0;
+}
+.speed-mode:active:not(:disabled) { transform: scale(.97); }
+.speed-mode.on { border-color: var(--accent); background: var(--accent-soft); }
+.speed-mode:disabled { opacity: .55; box-shadow: none; cursor: not-allowed; }
+@media (hover: hover) { .speed-mode:hover:not(:disabled):not(.on) { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); } }
+.speed-mode-icon { font-family: var(--font-kana); font-size: 1.8rem; font-weight: 600; line-height: 1.2; }
+.speed-mode-name { font-weight: 800; }
+.speed-mode-best { font-size: .78rem; color: var(--muted); font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.speed-mode.on .speed-mode-best { color: var(--accent); }
+
+.speed-set { display: flex; flex-direction: column; gap: 6px; }
+.speed-set .seg-btn:disabled { opacity: .4; cursor: not-allowed; }
+.speed-set-note { margin: 0; }
+
+.speed-start { width: 100%; }
+@media (min-width: 700px) { .speed-start { width: auto; min-width: 300px; align-self: flex-start; } }
+
+.speed-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.speed-nums .stat { text-align: center; }
+
+/* mini bar chart: last 10 scores, bars anchored to the baseline with rounded tops */
+.speed-chart { display: flex; align-items: stretch; gap: 2px; height: 120px; margin-top: 14px; border-bottom: 1px solid var(--line); }
+.speed-bar { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+/* --h = score / max (0..1); the label row above each bar is a fixed 1rem so heights stay proportional */
+.speed-bar i { display: block; flex: 0 0 auto; width: 100%; max-width: 28px; height: calc((100% - 1rem) * var(--h, 0)); border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--accent) 40%, var(--surface-2)); }
+.speed-bar.top i { background: var(--gold); }
+.speed-bar.last i { background: var(--accent); }
+.speed-bar-val { flex: 0 0 1rem; height: 1rem; font-size: .75rem; font-weight: 800; color: var(--ink); line-height: 1rem; white-space: nowrap; }
+.speed-chart-axis { display: flex; justify-content: space-between; color: var(--muted); font-size: .72rem; font-weight: 700; margin-top: 4px; }
+
+/* ---------- game (inside the overlay) ---------- */
+.speed-session .p-bar i { transition: none; background: var(--success); }
+.speed-session.speed-low .p-bar i { background: var(--danger); }
+
+.speed-ready { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.speed-count { font-size: clamp(4.5rem, 26vw, 8rem); font-weight: 800; color: var(--accent); line-height: 1.15; min-height: 1.15em; }
+.speed-count[lang="ja"] { font-size: clamp(3.5rem, 18vw, 6rem); }
+.speed-count.pop { animation: speed-pop .45s ease; }
+
+.speed-game { display: flex; flex-direction: column; gap: 14px; }
+.speed-hud { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.speed-hud-time, .speed-hud-score { display: flex; align-items: baseline; gap: 5px; }
+.speed-hud-score { justify-content: flex-end; }
+.speed-hud b { font-size: 2.1rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.speed-hud small { font-size: .72rem; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.speed-low .speed-time { color: var(--danger); animation: speed-tick 1s ease-in-out infinite; display: inline-block; }
+.speed-score.bump { animation: speed-pop .25s ease; display: inline-block; }
+.speed-hud-mult { min-width: 3.2em; text-align: center; font-weight: 800; font-size: 1.15rem; border-radius: 999px; padding: 3px 12px; background: var(--gold-soft); color: var(--ink); animation: speed-pop .3s ease; }
+.speed-hud-mult.x3 { background: var(--accent); color: var(--accent-ink); }
+.speed-hud-mult:empty { visibility: hidden; }
+
+.speed-qwrap { display: flex; flex-direction: column; gap: 14px; text-align: center; animation: speed-in .12s ease; }
+.speed-card { position: relative; min-height: 150px; padding: 12px; }
+.speed-session .speed-glyph { font-size: clamp(4.2rem, 20vw, 7rem); }
+.speed-session .speed-glyph.combo { font-size: clamp(3.4rem, 16vw, 5.5rem); }
+.speed-word { font-family: var(--font-kana); font-size: 3rem; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; max-width: 100%; }
+.speed-word.long { font-size: 2.3rem; }
+.speed-word.xlong { font-size: 1.7rem; }
+.speed-reading { color: var(--muted); font-size: 1.1rem; margin-top: 2px; overflow-wrap: anywhere; }
+
+.speed-choice { min-height: 76px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+.choices.speed-text .choice { padding: 14px 10px; }
+.choices.speed-text .choice-label {
+  font-size: 1rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+
+.speed-float { position: absolute; top: 10px; right: 16px; font-size: 1.5rem; font-weight: 800; pointer-events: none; animation: speed-float .8s ease forwards; }
+.speed-float.good { color: var(--success); }
+.speed-float.bad { color: var(--danger); }
+
+/* results "To review" chips: long card text must wrap instead of widening the page */
+.speed-session .mistake { max-width: 100%; min-width: 0; }
+.speed-session .mistake span, .speed-session .mistake small { overflow-wrap: anywhere; max-width: 100%; }
+
+/* short phone screens (landscape / small devices) */
+@media (max-height: 640px) {
+  .speed-card { min-height: 112px; }
+  .speed-session .speed-glyph { font-size: clamp(3.4rem, 15vw, 5rem); }
+  .speed-word { font-size: 2.3rem; }
+  .speed-choice { min-height: 64px; padding-top: 10px; padding-bottom: 10px; }
+  .speed-hud b { font-size: 1.7rem; }
+}
+
+@keyframes speed-pop { 0% { transform: scale(.6); opacity: .4; } 70% { transform: scale(1.15); } 100% { transform: none; opacity: 1; } }
+@keyframes speed-tick { 50% { transform: scale(1.12); } }
+@keyframes speed-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@keyframes speed-float { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-34px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .speed-count.pop, .speed-score.bump, .speed-hud-mult, .speed-qwrap, .speed-low .speed-time { animation: none; }
+  .speed-float { animation-name: speed-fade; }
+}
+@keyframes speed-fade { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }

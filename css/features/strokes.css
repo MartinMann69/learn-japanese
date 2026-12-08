@@ -1,1 +1,103 @@
-/* strokes feature styles */
+/* ============ strokes: stroke-order animation, write-mode checking, kana detail ============ */
+
+/* ---- animator (js/strokes.js) ---- */
+.stroke-anim { margin: 0; position: relative; width: 100%; }
+.stroke-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.stroke-svg path, .stroke-svg polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.stroke-ghost path { stroke: color-mix(in srgb, var(--ink) 11%, transparent); stroke-width: 3.6; }
+.stroke-path { stroke: var(--ink); stroke-width: 3.6; transition: stroke .2s; }
+.stroke-path.is-todo { opacity: 0; }
+.stroke-path.is-current { stroke: var(--accent); }
+.stroke-path.is-bad { stroke: var(--danger); }
+.stroke-path.is-ok { stroke: var(--success); }
+.stroke-dot { fill: var(--accent); opacity: 0; transition: opacity .15s; }
+.stroke-dot.on { opacity: 1; }
+.stroke-anim.all .stroke-dot.on { opacity: .45; }
+.stroke-num { font-family: var(--font-ui); font-size: 7.5px; font-weight: 800; fill: var(--muted); opacity: 0; transition: opacity .15s; paint-order: stroke; stroke: var(--surface); stroke-width: 2px; stroke-linejoin: round; }
+.stroke-num.on { opacity: 1; }
+.stroke-num.is-current { fill: var(--accent); }
+.stroke-num.is-bad { fill: var(--danger); }
+.stroke-anim.no-nums .stroke-num { display: none; }
+.stroke-credit { margin: 0; font-size: .72rem; color: var(--muted); text-align: center; }
+.stroke-credit a { color: inherit; }
+
+/* learner drawing (userDrawingSVG) */
+.stroke-user { stroke: var(--ink); stroke-width: 4.2; }
+.stroke-user.is-ok { stroke: var(--success); }
+.stroke-user.is-bad { stroke: var(--danger); }
+.stroke-num.is-ok { fill: var(--success); }
+.stroke-svg .stroke-user ~ .stroke-num { opacity: 1; }
+
+/* ---- write mode: tools ---- */
+.write-q .write-tools { justify-content: center; }
+.write-q .pad { padding: 0; } /* app.css has a generic .pad padding utility; a padded canvas draws off the finger */
+.stroke-tools-left { display: flex; gap: 6px; }
+.stroke-tools-left .btn { padding-left: 14px; padding-right: 14px; }
+.stroke-check { width: min(100%, 360px); margin: 0 auto; }
+.stroke-hint-btn:disabled { opacity: .5; }
+.stroke-hint-note { margin: -6px 0 0; }
+
+/* hint overlay over the drawing pad */
+.stroke-hint-layer { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .35s; z-index: 1; }
+.stroke-hint-layer.on { opacity: 1; }
+.stroke-hint-layer .stroke-anim { position: absolute; inset: 0; height: 100%; }
+.stroke-hint-layer .stroke-svg { width: 100%; height: 100%; }
+.stroke-hint-layer .stroke-path { stroke: color-mix(in srgb, var(--accent) 55%, transparent); stroke-width: 4; }
+.stroke-hint-layer .stroke-path.is-current { stroke: var(--accent); }
+.stroke-hint-layer .stroke-ghost path { stroke: color-mix(in srgb, var(--ink) 8%, transparent); }
+
+/* ---- write mode: auto-check result ---- */
+.stroke-result { display: flex; flex-direction: column; gap: 12px; animation: fade-in .2s ease; }
+.stroke-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: min(100%, 440px); margin: 0 auto; }
+.stroke-pane { margin: 0; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.stroke-pane figcaption { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: .85rem; font-weight: 700; color: var(--muted); min-height: 32px; }
+.stroke-pane-box {
+  position: relative; aspect-ratio: 1; border-radius: 16px; overflow: hidden; display: grid; place-items: center;
+  background: var(--surface); border: 2px solid var(--line);
+  background-image:
+    linear-gradient(to right, transparent calc(50% - 1px), var(--line) calc(50% - 1px), var(--line) calc(50% + 1px), transparent calc(50% + 1px)),
+    linear-gradient(to bottom, transparent calc(50% - 1px), var(--line) calc(50% - 1px), var(--line) calc(50% + 1px), transparent calc(50% + 1px));
+}
+.stroke-pane-box > .stroke-svg, .stroke-pane-box > .stroke-anim { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stroke-pane-box .stroke-anim .stroke-svg { width: 100%; height: 100%; }
+.stroke-pane-fallback { font-family: var(--font-kana); font-size: clamp(3.5rem, 28vw, 7rem); line-height: 1; }
+.stroke-replay { width: 36px; height: 36px; font-size: 1rem; }
+
+.stroke-verdict { display: flex; align-items: center; gap: 12px; text-align: left; background: var(--surface); border: 2px solid var(--line); border-radius: 18px; padding: 12px 14px; }
+.stroke-verdict.is-pass { border-color: var(--success); background: var(--success-soft); }
+.stroke-verdict.is-fail { border-color: var(--danger); background: var(--danger-soft); animation: shake .35s; }
+.stroke-verdict.is-assisted { border-color: var(--gold); background: var(--gold-soft); }
+.stroke-score { flex: 0 0 auto; width: 60px; height: 60px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--surface); border: 2px solid currentColor; line-height: 1; }
+.stroke-verdict.is-pass .stroke-score { color: var(--success); }
+.stroke-verdict.is-fail .stroke-score { color: var(--danger); }
+.stroke-verdict.is-assisted .stroke-score { color: var(--gold); }
+.stroke-score b { font-size: 1.35rem; font-weight: 800; }
+.stroke-score small { font-size: .65rem; font-weight: 700; opacity: .8; }
+.stroke-verdict-body { min-width: 0; flex: 1; }
+.stroke-verdict-body b { display: block; font-size: 1.02rem; }
+.stroke-verdict-body p { margin: 2px 0 0; font-size: .92rem; overflow-wrap: anywhere; }
+.stroke-verdict-body .muted { color: var(--muted); }
+.stroke-override { align-self: center; }
+
+/* ---- kana chart: character detail modal ---- */
+.stroke-cell { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; margin-top: 10px; }
+.stroke-cell-box {
+  width: min(64vw, 180px); aspect-ratio: 1; position: relative; border-radius: 16px; overflow: hidden;
+  background: var(--surface-2);
+  background-image:
+    linear-gradient(to right, transparent calc(50% - 1px), var(--line) calc(50% - 1px), var(--line) calc(50% + 1px), transparent calc(50% + 1px)),
+    linear-gradient(to bottom, transparent calc(50% - 1px), var(--line) calc(50% - 1px), var(--line) calc(50% + 1px), transparent calc(50% + 1px));
+}
+.stroke-cell-box.wide { width: min(76vw, 300px); aspect-ratio: 2 / 1; }
+.stroke-cell-box .stroke-anim { position: absolute; inset: 0; }
+.stroke-cell-box .stroke-svg { width: 100%; height: 100%; }
+.stroke-cell-box .stroke-num { stroke: var(--surface-2); }
+.stroke-cell.loading .stroke-cell-box { animation: stroke-pulse 1.2s ease-in-out infinite alternate; }
+.stroke-cell-bar { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
+@keyframes stroke-pulse { from { opacity: .55; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .stroke-path, .stroke-dot, .stroke-num, .stroke-hint-layer { transition: none; }
+  .stroke-verdict.is-fail { animation: none; }
+  .stroke-cell.loading .stroke-cell-box { animation: none; }
+}

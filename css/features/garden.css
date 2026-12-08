@@ -1,1 +1,209 @@
-/* garden feature styles */
+/* ============ garden: bonsai that grows with your streak (js/garden.js) ============ */
+
+/* palette (light) */
+.garden {
+  --garden-pot: #34537f; --garden-pot-rim: #44679b; --garden-pot-shade: rgba(0, 0, 0, .16); --garden-pot-hi: rgba(255, 255, 255, .35);
+  --garden-terra: #c2653c; --garden-terra-rim: #d47b51;
+  --garden-soil: #5b4232; --garden-soil-wet: #3f2c20; --garden-soil-dry: #8d6f53;
+  --garden-trunk: #6a4934; --garden-bark: #90694c; --garden-jin: #d9d1c3;
+  --garden-moss: #5c8f3a; --garden-moss-l: #7fae4e;
+  --garden-stone: #a29d93; --garden-stone-d: #847f76; --garden-light: #ffcf5a;
+  --garden-seed: #8b5a2b; --garden-snow: #ffffff; --garden-snow-edge: rgba(120, 140, 170, .35); --garden-snow-fall: #d8e3f0;
+  --garden-drop: #3d9ad9; --garden-can: #6aa7d1; --garden-shadow: rgba(60, 40, 20, .12);
+  /* leaves (summer default; seasons override below) */
+  --leaf-d: #2e7d46; --leaf-l: #4f9f5a; --garden-sprout: #6cbf4f; --garden-sprout-d: #3f8f35;
+  --garden-flower: #f4a9c0; --garden-flower-c: #fff3f6; --garden-berry: #d6402f;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .garden {
+    --garden-pot: #4f74aa; --garden-pot-rim: #6488bf; --garden-pot-shade: rgba(0, 0, 0, .22); --garden-pot-hi: rgba(255, 255, 255, .28);
+    --garden-terra: #c86e45; --garden-terra-rim: #da8659;
+    --garden-soil: #7a5c44; --garden-soil-wet: #5e4231; --garden-soil-dry: #a08263;
+    --garden-trunk: #8d6649; --garden-bark: #b08463; --garden-jin: #d6cebf;
+    --garden-moss: #6fa448; --garden-moss-l: #90c25e;
+    --garden-stone: #aaa59b; --garden-stone-d: #8c877e;
+    --garden-seed: #a8743f; --garden-snow: #eef3fa; --garden-snow-fall: #eef3fa; --garden-shadow: rgba(0, 0, 0, .35);
+    --leaf-d: #3a9455; --leaf-l: #62b56b; --garden-sprout: #7ccd5c; --garden-sprout-d: #4fa443;
+  }
+}
+:root[data-theme="dark"] .garden {
+  --garden-pot: #4f74aa; --garden-pot-rim: #6488bf; --garden-pot-shade: rgba(0, 0, 0, .22); --garden-pot-hi: rgba(255, 255, 255, .28);
+  --garden-terra: #c86e45; --garden-terra-rim: #da8659;
+  --garden-soil: #7a5c44; --garden-soil-wet: #5e4231; --garden-soil-dry: #a08263;
+  --garden-trunk: #8d6649; --garden-bark: #b08463; --garden-jin: #d6cebf;
+  --garden-moss: #6fa448; --garden-moss-l: #90c25e;
+  --garden-stone: #aaa59b; --garden-stone-d: #8c877e;
+  --garden-seed: #a8743f; --garden-snow: #eef3fa; --garden-snow-fall: #eef3fa; --garden-shadow: rgba(0, 0, 0, .35);
+  --leaf-d: #3a9455; --leaf-l: #62b56b; --garden-sprout: #7ccd5c; --garden-sprout-d: #4fa443;
+}
+
+/* ---------- layout: small (Home) ---------- */
+.garden-small { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.garden-small .card-title { align-self: stretch; text-align: left; }
+.garden-tree { display: block; color: inherit; text-decoration: none; border-radius: var(--radius-sm); -webkit-tap-highlight-color: transparent; }
+.garden-small .garden-tree { width: 100%; display: flex; justify-content: center; }
+.garden-small .garden-tree:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.garden-small .garden-svg { height: 140px; width: auto; max-width: 100%; }
+.garden-name-sm { margin-top: 6px; font-size: 1rem; }
+.garden-name-sm span[lang="ja"] { font-family: var(--font-kana); font-weight: 600; }
+.garden-status { margin: 4px 0 0; font-weight: 700; line-height: 1.35; }
+.garden-status small { display: block; font-weight: 500; margin-top: 2px; }
+.garden-status-happy { color: var(--success); }
+.garden-status-thirsty, .garden-status-fresh { color: var(--indigo); }
+.garden-status-wilted { color: var(--danger); }
+
+/* ---------- layout: large (Progress) ---------- */
+.garden-body { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
+.garden-tree-lg { flex: 1 1 220px; max-width: 320px; margin: 0 auto; }
+.garden-tree-lg .garden-svg { width: 100%; height: auto; display: block; }
+.garden-info { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.garden-name { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.garden-jp { font-family: var(--font-kana); font-size: 2.1rem; font-weight: 600; line-height: 1.1; }
+.garden-kana { font-family: var(--font-kana); color: var(--muted); font-size: 1rem; }
+.garden-en { font-weight: 700; }
+.garden-en i { color: var(--muted); font-weight: 500; }
+.garden-pips { display: flex; gap: 6px; margin: 2px 0; }
+.garden-pips i { width: 10px; height: 10px; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--line); }
+.garden-pips i.done { background: var(--success); border-color: var(--success); }
+.garden-pips i.on { background: var(--gold); border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-soft); }
+.garden-next { display: flex; flex-direction: column; gap: 4px; margin: 2px 0 0; }
+.garden-next .bar { flex: none; }
+.garden-next .bar i { background: linear-gradient(90deg, var(--success), var(--gold)); }
+
+.garden-rules { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+.garden-rules summary { cursor: pointer; font-weight: 800; padding: 4px 0; border-radius: 6px; }
+.garden-rules summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.garden-rules ul { margin: 8px 0 12px; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; font-size: .92rem; line-height: 1.45; }
+.garden-stages { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 6px; }
+.garden-stages li { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid transparent; min-width: 0; }
+.garden-stages li.on { border-color: var(--gold); background: var(--gold-soft); }
+.garden-stages li.done .garden-stages-jp { color: var(--success); }
+/* fixed width: 小さな盆栽 wraps as 小さな / 盆栽 instead of squeezing the English name */
+.garden-stages-jp { font-family: var(--font-kana); font-size: 1.15rem; font-weight: 600; flex: none; width: 3.2em; line-height: 1.15; }
+.garden-stages-en { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.25; }
+.garden-stages-en b { font-size: .9rem; }
+.garden-stages-en small { font-size: .75rem; overflow-wrap: anywhere; }
+.garden-stages-days { white-space: nowrap; }
+
+/* ---------- SVG parts ---------- */
+.garden-svg { overflow: visible; }
+.garden-shadow { fill: var(--garden-shadow); }
+.garden-pot { fill: var(--garden-pot); }
+.garden-pot-rim { fill: var(--garden-pot-rim); }
+.garden-pot-foot { fill: var(--garden-pot); }
+.garden-pot-shade { fill: var(--garden-pot-shade); }
+.garden-pot-band { fill: var(--garden-pot-hi); opacity: .5; }
+.garden-pot-hi { fill: var(--garden-pot-hi); }
+.garden-st0 .garden-pot, .garden-st1 .garden-pot, .garden-st2 .garden-pot { fill: var(--garden-terra); }
+.garden-st0 .garden-pot-rim, .garden-st1 .garden-pot-rim, .garden-st2 .garden-pot-rim { fill: var(--garden-terra-rim); }
+.garden-soil { fill: var(--garden-soil); transition: fill .6s; }
+.garden-happy .garden-soil { fill: var(--garden-soil-wet); }
+.garden-thirsty .garden-soil, .garden-wilted .garden-soil { fill: var(--garden-soil-dry); }
+.garden-crack { stroke: var(--garden-soil); stroke-width: .9; stroke-linecap: round; stroke-linejoin: round; }
+
+.garden-trunk { stroke: var(--garden-trunk); }
+.garden-bark { stroke: var(--garden-bark); opacity: .55; }
+.garden-jin { stroke: var(--garden-jin); }
+.garden-stem { stroke: var(--garden-sprout-d); stroke-linecap: round; }
+.garden-seed { fill: var(--garden-seed); }
+.garden-seed-hi { stroke: rgba(255, 255, 255, .45); stroke-width: .9; stroke-linecap: round; }
+.garden-sprout-leaf { fill: var(--garden-sprout); }
+.garden-sprout-vein { stroke: var(--garden-sprout-d); stroke-width: .6; stroke-linecap: round; opacity: .7; }
+.garden-sprout-bud { fill: var(--garden-sprout-d); }
+.garden-leaf { fill: var(--leaf-l); stroke: var(--leaf-d); stroke-width: .7; }
+.garden-leaf-d { fill: var(--leaf-d); }
+.garden-leaf-l { fill: var(--leaf-l); }
+.garden-flower { fill: var(--garden-flower); }
+.garden-flower-c { fill: var(--garden-flower-c); }
+.garden-berry { fill: var(--garden-berry); }
+.garden-snow { fill: var(--garden-snow); stroke: var(--garden-snow-edge); stroke-width: .3; }
+.garden-snow-line { fill: none; stroke: var(--garden-snow); stroke-width: 1.8; stroke-linecap: round; }
+.garden-moss { fill: var(--garden-moss); }
+.garden-moss-l { fill: var(--garden-moss-l); }
+.garden-stone { fill: var(--garden-stone); }
+.garden-stone-d { fill: var(--garden-stone-d); }
+.garden-lantern-light { fill: var(--garden-light); }
+.garden-fallen { fill: #a2793f; }
+.garden-sparkle { fill: var(--gold); }
+.garden-drop { fill: var(--garden-drop); }
+.garden-can-body { fill: var(--garden-can); }
+.garden-can-handle { stroke: var(--garden-can); stroke-width: 2.6; stroke-linecap: round; }
+.garden-can-hi { fill: rgba(255, 255, 255, .35); }
+.garden-pour { fill: var(--garden-drop); opacity: 0; }
+.garden-can-wrap { display: none; }
+.garden-watering .garden-can-wrap { display: inline; }
+
+/* ---------- seasons (leafy stages only) ---------- */
+.garden-spring { --leaf-d: #4b9a4c; --leaf-l: #7cc067; --garden-flower: #f6aec4; --garden-flower-c: #fff4f7; }
+.garden-summer { --garden-flower: #e3609c; --garden-flower-c: #ffe3ef; }
+.garden-autumn { --leaf-d: #bf3f2a; --leaf-l: #e2702f; }
+.garden-autumn .garden-tint-b { --leaf-d: #d0702a; --leaf-l: #eeac3a; }
+.garden-winter { --leaf-d: #2d6448; --leaf-l: #4a8460; --garden-flower: #fbe4ec; --garden-flower-c: #e46f93; }
+
+/* ---------- health ---------- */
+.garden-thirsty .garden-canopy, .garden-thirsty .garden-leafg, .garden-thirsty .garden-sprout { filter: saturate(.75); }
+.garden-pad, .garden-leafg, .garden-coty { transform-box: view-box; transition: transform .8s ease; }
+.garden-thirsty .garden-pad { transform: translateY(1.5px) rotate(calc(var(--side) * 3deg)); }
+.garden-thirsty .garden-leafg { transform: rotate(calc(var(--side) * 10deg)); }
+.garden-thirsty .garden-coty { transform: rotate(calc(var(--side) * 8deg)); }
+.garden-wilted .garden-pad { transform: translateY(4px) rotate(calc(var(--side) * 7deg)) scaleY(.92); }
+.garden-wilted .garden-leafg { transform: rotate(calc(var(--side) * 28deg)); }
+.garden-wilted .garden-coty { transform: rotate(calc(var(--side) * 30deg)); }
+/* wilted colours win over season colours */
+.garden-wilted .garden-pad, .garden-wilted .garden-leafg { --leaf-d: #84703e; --leaf-l: #a58d55; }
+.garden-wilted .garden-sprout { --garden-sprout: #a5a057; --garden-sprout-d: #7f7a3d; }
+.garden-wilted .garden-trunk { stroke: color-mix(in srgb, var(--garden-trunk) 80%, #777); }
+
+/* ---------- animations ---------- */
+.garden-pad-in { transform-box: view-box; animation: garden-sway 5.5s ease-in-out infinite; }
+/* the leaf path has no transform attribute (its parent <g> places it), so fill-box 0 50% = the leaf's base */
+.garden-leafg .garden-leaf { animation: garden-flutter 4.5s ease-in-out infinite; transform-box: fill-box; transform-origin: 0 50%; }
+.garden-coty { animation: garden-nod 5s ease-in-out infinite; }
+.garden-wilted .garden-pad-in, .garden-wilted .garden-leafg .garden-leaf, .garden-wilted .garden-coty,
+.garden-thirsty .garden-coty { animation: none; }
+@keyframes garden-sway { 0%, 100% { transform: translateX(-.6px) rotate(-1deg); } 50% { transform: translateX(.6px) rotate(1deg); } }
+@keyframes garden-flutter { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+@keyframes garden-nod { 0%, 100% { transform: rotate(calc(var(--side) * -2deg)); } 50% { transform: rotate(calc(var(--side) * 3deg)); } }
+
+.garden-fall { transform-box: fill-box; transform-origin: center; animation: garden-fall 8s linear infinite; opacity: 0; }
+.garden-fall-petal { fill: var(--garden-flower); }
+.garden-fall-leaf { fill: #d9762c; }
+/* falling snow also crosses the bare (white in light mode) card, so it gets a soft edge to stay visible */
+.garden-fall-snow { fill: var(--garden-snow-fall); stroke: var(--garden-snow-edge); stroke-width: .5; }
+@keyframes garden-fall {
+  0% { transform: translate(0, 0) rotate(0); opacity: 0; }
+  10% { opacity: .95; }
+  85% { opacity: .9; }
+  100% { transform: translate(var(--dx), var(--dy)) rotate(300deg); opacity: 0; }
+}
+
+.garden-sparkle { transform-box: view-box; animation: garden-twinkle 2.4s ease-in-out infinite; }
+@keyframes garden-twinkle { 0%, 100% { transform: scale(.35); opacity: .25; } 50% { transform: scale(1); opacity: 1; } }
+
+.garden-drop { animation: garden-bob 2.2s ease-in-out infinite; }
+@keyframes garden-bob { 0%, 100% { transform: translateY(0); opacity: .75; } 50% { transform: translateY(-3px); opacity: 1; } }
+
+.garden-lantern-light { animation: garden-flicker 3.2s ease-in-out infinite; }
+@keyframes garden-flicker { 0%, 100% { opacity: 1; } 40% { opacity: .75; } 60% { opacity: .95; } }
+
+/* watering: the can tilts in and pours, then the tree perks up */
+.garden-watering .garden-can { transform-box: fill-box; transform-origin: center; animation: garden-can 1.7s ease-in-out forwards; }
+.garden-watering .garden-pour { animation: garden-pour .5s ease-in 3; }
+.garden-watering .garden-drop-hint { display: none; }
+@keyframes garden-can {
+  0% { transform: translate(8px, -6px) rotate(0); opacity: 0; }
+  18% { transform: translate(0, 0) rotate(0); opacity: 1; }
+  32%, 78% { transform: rotate(-22deg); opacity: 1; }
+  100% { transform: translate(6px, -4px) rotate(0); opacity: 0; }
+}
+@keyframes garden-pour { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(-3px, 30px); opacity: 0; } }
+
+.garden-revive .garden-plant { transform-box: view-box; animation: garden-pop .7s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes garden-pop { 0% { transform: scale(.94, .9); } 60% { transform: scale(1.02, 1.04); } 100% { transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .garden-fall, .garden-can-wrap { display: none !important; }
+  .garden-svg *, .garden-svg { animation: none !important; }
+  .garden-pad, .garden-leafg, .garden-coty, .garden-soil { transition: none; }
+  .garden-sparkle { opacity: .85; }
+}

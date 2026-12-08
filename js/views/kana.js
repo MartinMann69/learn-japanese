@@ -5,6 +5,7 @@ import { srsFor, MASTERY_LABELS, masteryPercent, dueChars } from '../gamify.js';
 import { startPractice, MODES } from './practice.js';
 import { nextLesson, startLesson, startReview, rowPreview } from '../lessons.js';
 import { $, $$, esc, speak, canSpeak, modal } from '../ui.js';
+import { createStrokeAnimator, KANJIVG_URL } from '../strokes.js';
 
 const UI_KEY = 'lj-kana-ui';
 function loadUI() {
@@ -145,11 +146,20 @@ function showCell(id) {
   const acc = r.seen ? Math.round((r.correct / r.seen) * 100) : null;
   const other = CHARS[c.script === 'h' ? 'k' : 'h'].find(x => x.romaji === c.romaji && x.row === c.row);
   speak(c.char);
+  let anim = null, closed = false;
   const m = modal(`
     <div class="cell-detail">
       <button class="kana-huge" lang="ja" aria-label="Play sound">${c.char}</button>
       <div class="cd-romaji">${esc(c.accept.join(' / '))}</div>
       ${other ? `<div class="muted">${c.script === 'h' ? 'Katakana' : 'Hiragana'}: <span lang="ja" class="cd-other">${other.char}</span></div>` : ''}
+      <div class="stroke-cell loading" aria-live="polite">
+        <div class="stroke-cell-box ${[...c.char].length > 1 ? 'wide' : ''}"></div>
+        <div class="stroke-cell-bar">
+          <span class="muted small stroke-cell-count">Stroke order…</span>
+          <button class="btn ghost small stroke-cell-replay" hidden aria-label="Replay stroke order">↻ Replay</button>
+        </div>
+        <p class="stroke-credit">Stroke data: <a href="${KANJIVG_URL}" target="_blank" rel="noopener">KanjiVG</a></p>
+      </div>
       <div class="cd-stats">
         <div><b>${MASTERY_LABELS[r.box]}</b><span>mastery</span></div>
         <div><b>${r.seen}</b><span>seen</span></div>
@@ -160,8 +170,21 @@ function showCell(id) {
         <button class="btn ghost" data-close>Close</button>
         <button class="btn primary" data-write>Practise writing</button>
       </div>
-    </div>`);
+    </div>`, { onClose: () => { closed = true; anim?.destroy(); } });
   m.el.querySelector('.kana-huge').addEventListener('click', () => speak(c.char));
+  // Animated stroke order (KanjiVG); the block disappears if the data can't be loaded (e.g. first visit offline).
+  const strokeCell = m.el.querySelector('.stroke-cell');
+  createStrokeAnimator(strokeCell.querySelector('.stroke-cell-box'), c.char, { showNumbers: true }).then(a => {
+    if (closed || !strokeCell.isConnected) { a?.destroy(); return; }
+    if (!a) { strokeCell.hidden = true; return; }
+    anim = a;
+    strokeCell.classList.remove('loading');
+    strokeCell.querySelector('.stroke-cell-count').textContent = `${a.count} stroke${a.count === 1 ? '' : 's'}`;
+    const replay = strokeCell.querySelector('.stroke-cell-replay');
+    replay.hidden = false;
+    replay.addEventListener('click', () => a.play());
+    setTimeout(() => { if (!closed) a.play(); }, 300);
+  });
   m.el.querySelector('[data-write]').addEventListener('click', () => {
     m.close();
     const rowChars = CHARS[c.script].filter(x => x.row === c.row);

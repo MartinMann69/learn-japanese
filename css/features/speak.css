@@ -1,1 +1,142 @@
-/* speak feature styles */
+/* Speak feature styles (js/views/speak.js) — all classes prefixed .speak- */
+
+/* ---------- start screen: hero ---------- */
+.speak-hero { display: flex; flex-direction: column; gap: 14px; }
+.speak-hero-top { display: flex; align-items: center; gap: 14px; }
+.speak-hero-top > div { min-width: 0; }
+.speak-hero-top .card-title { margin-bottom: 2px; }
+.speak-hero-icon {
+  flex: 0 0 auto; width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center;
+  background: var(--accent-soft); font-size: 1.9rem; line-height: 1;
+}
+.speak-hero-text { margin: 0; }
+.speak-note {
+  background: var(--gold-soft); border-radius: var(--radius-sm); padding: 10px 14px; font-size: .92rem; line-height: 1.45;
+  border-left: 4px solid var(--gold);
+}
+.speak-note b { font-weight: 800; }
+.speak-mode .seg-btn span { font-size: 1rem; color: inherit; }
+.speak-mode .seg-btn:disabled { opacity: .5; cursor: not-allowed; }
+.speak-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (min-width: 900px) { .speak-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* ---------- start screen: sets ---------- */
+.speak-sets { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.speak-sentences { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.speak-set .ac-icon { background: var(--indigo-soft); }
+.speak-set[data-set="greet"] .ac-icon { background: var(--gold-soft); }
+.speak-set[data-set="sentences"] .ac-icon { background: var(--accent-soft); color: var(--accent); font-family: var(--font-kana); font-weight: 600; }
+.speak-set b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.speak-set-progress { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.speak-set-progress .bar { height: 6px; }
+.speak-set-progress small { flex: 0 0 auto; font-weight: 700; font-size: .75rem; }
+.speak-levels { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 0 4px; }
+.speak-levels .pill { min-width: 44px; min-height: 38px; }
+.speak-levels .pill.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.speak-info ul { margin: 8px 0 0; padding-left: 18px; }
+
+/* ---------- session: item card ---------- */
+.speak-q { gap: 14px; }
+.speak-card { min-height: 170px; gap: 6px; padding: 18px 14px; }
+.speak-target { font-family: var(--font-kana); font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; max-width: 100%; }
+.speak-target.speak-s { font-size: clamp(2.4rem, 12vw, 3.6rem); line-height: 1.6; }
+.speak-target.speak-m { font-size: clamp(1.7rem, 7.5vw, 2.4rem); }
+.speak-target.speak-l { font-size: clamp(1.35rem, 5.6vw, 1.8rem); }
+.speak-target ruby { ruby-position: over; }
+.speak-target rt { font-family: var(--font-ui); font-size: .42em; font-weight: 700; color: var(--muted); letter-spacing: .02em; }
+.speak-romaji { font-weight: 800; color: var(--indigo); font-size: 1.05rem; overflow-wrap: anywhere; }
+.speak-romaji[hidden] { display: none; }
+.speak-meaning { color: var(--muted); font-weight: 700; font-size: .95rem; overflow-wrap: anywhere; }
+
+.speak-tools { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.speak-tools .btn { min-height: 44px; }
+.speak-rtoggle { margin-left: 4px; }
+
+/* ---------- session: microphone ---------- */
+.speak-mic-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 4px; }
+.speak-mic {
+  position: relative; width: 112px; height: 112px; border-radius: 50%; border: 0; cursor: pointer;
+  background: var(--accent); color: var(--accent-ink); box-shadow: 0 5px 0 var(--accent-2), var(--shadow);
+  display: grid; place-items: center; transition: transform .08s, box-shadow .08s, background .2s;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.speak-mic-icon { font-size: 3rem; line-height: 1; }
+.speak-mic:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2px 0 var(--accent-2), var(--shadow); }
+.speak-mic:focus-visible { outline: 3px solid var(--indigo); outline-offset: 4px; }
+.speak-mic:disabled { background: var(--surface-2); color: var(--muted); box-shadow: none; cursor: default; }
+.speak-mic:disabled .speak-mic-icon { filter: grayscale(1); opacity: .6; }
+/* listening: soft pulsing rings */
+.speak-mic.is-listening { background: var(--danger); box-shadow: 0 5px 0 color-mix(in srgb, var(--danger) 70%, #000), var(--shadow); }
+.speak-mic.is-listening::before,
+.speak-mic.is-listening::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  border: 3px solid color-mix(in srgb, var(--danger) 55%, transparent);
+  animation: speak-ring 1.6s ease-out infinite;
+}
+.speak-mic.is-listening::after { animation-delay: .8s; }
+.speak-mic.is-listening .speak-mic-icon { animation: speak-bob 1.2s ease-in-out infinite; }
+@keyframes speak-ring { from { transform: scale(1); opacity: .9; } to { transform: scale(1.55); opacity: 0; } }
+@keyframes speak-bob { 50% { transform: scale(1.1); } }
+@media (prefers-reduced-motion: reduce) {
+  .speak-mic.is-listening::before, .speak-mic.is-listening::after, .speak-mic.is-listening .speak-mic-icon { animation: none; }
+  .speak-mic.is-listening::before { transform: scale(1.18); opacity: 1; }
+}
+.speak-status { min-height: 1.5em; font-weight: 800; color: var(--muted); font-size: 1rem; max-width: 100%; overflow-wrap: anywhere; }
+.speak-mic.is-listening + .speak-status { color: var(--danger); }
+.speak-tries { display: flex; gap: 6px; }
+.speak-tries i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); transition: background .2s; }
+.speak-tries i.used { background: var(--gold); }
+
+/* ---------- session: feedback ---------- */
+.speak-feedback:empty { display: none; }
+.speak-said {
+  border-radius: var(--radius); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; text-align: left;
+  background: var(--surface); border: 2px solid var(--line); animation: fade-in .2s ease;
+}
+.speak-said.is-correct { border-color: var(--success); background: var(--success-soft); }
+.speak-said.is-wrong { border-color: color-mix(in srgb, var(--danger) 60%, var(--line)); background: var(--danger-soft); }
+.speak-said-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.speak-said-label { font-size: .75rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.speak-said-text { font-family: var(--font-kana); font-size: 1.35rem; font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+.speak-meter { display: flex; align-items: center; gap: 10px; }
+.speak-meter b { font-weight: 800; min-width: 3.2em; text-align: right; }
+.speak-said.is-correct .speak-meter .bar i { background: var(--success); }
+.speak-said.is-wrong .speak-meter .bar i { background: linear-gradient(90deg, var(--danger), var(--gold)); }
+.speak-meter .bar { background: color-mix(in srgb, var(--surface) 70%, transparent); }
+.speak-msg { margin: 0; font-weight: 700; }
+.speak-diff { font-family: var(--font-kana); font-size: 1.5rem; font-weight: 600; letter-spacing: .04em; overflow-wrap: anywhere; }
+.speak-diff span.ok { color: var(--success); }
+.speak-diff span.miss { color: var(--danger); text-decoration: underline wavy; text-underline-offset: 5px; text-decoration-thickness: 1.5px; }
+.speak-answer { margin: 0; font-weight: 800; color: var(--indigo); }
+.speak-answer [lang="ja"] { font-family: var(--font-kana); font-size: 1.3rem; }
+
+.speak-error {
+  border-radius: var(--radius); padding: 12px 14px; text-align: left; background: var(--gold-soft);
+  border: 2px solid color-mix(in srgb, var(--gold) 50%, transparent); font-size: .92rem; line-height: 1.45; animation: fade-in .2s ease;
+}
+.speak-error.is-fatal { background: var(--danger-soft); border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+.speak-error-title { margin: 0 0 6px; font-weight: 800; font-size: 1rem; }
+.speak-error p { margin: 0 0 8px; }
+.speak-error ul { margin: 0 0 8px; padding-left: 18px; }
+.speak-error li { margin: 4px 0; }
+.speak-error .btn { margin-top: 2px; }
+
+.speak-skip-row { display: flex; justify-content: center; }
+.speak-skip { color: var(--muted); min-height: 40px; min-width: 88px; }
+
+/* ---------- session: shadowing ---------- */
+.speak-steps {
+  margin: 0; padding: 10px 14px 10px 34px; text-align: left; background: var(--surface-2); border-radius: var(--radius-sm);
+  font-size: .92rem; line-height: 1.5;
+}
+.speak-steps li { margin: 2px 0; }
+.speak-grade .btn { min-height: 56px; }
+
+/* ---------- small phones ---------- */
+@media (max-width: 380px) {
+  .speak-mic { width: 96px; height: 96px; }
+  .speak-mic-icon { font-size: 2.5rem; }
+  .speak-card { min-height: 150px; }
+  .speak-grade .btn { padding-left: 10px; padding-right: 10px; font-size: .98rem; }
+  .speak-stats .stat b { font-size: 1.15rem; }
+}

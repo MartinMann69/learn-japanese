@@ -11,7 +11,6 @@ const ITEMS = [
 
 export function render(root) {
   root.innerHTML = `
-    <section class="quests-slot card"></section>
     <div class="study-grid">
       ${ITEMS.map(it => `
         <a class="action-card study-card" href="#/${it.route}" data-route="${it.route}">
@@ -19,7 +18,8 @@ export function render(root) {
           <span class="ac-body"><b>${esc(it.name)}</b><small>${esc(it.desc)}</small><small class="study-summary"></small></span>
           <span class="ac-go">→</span>
         </a>`).join('')}
-    </div>`;
+    </div>
+    <section class="quests-slot card"></section>`;
   import('../quests.js').then(m => m.mountQuests($('.quests-slot', root), { compact: false })).catch(e => { console.error(e); $('.quests-slot', root).hidden = true; });
   for (const it of ITEMS) {
     import(`./${it.route}.js`).then(m => {

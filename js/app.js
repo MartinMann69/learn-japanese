@@ -17,6 +17,7 @@ import * as homework from './views/homework.js';
 import { initQuests } from './quests.js';
 import { initHomework } from './homework.js';
 import { initSync } from './sync.js';
+import './garden.js'; // registers garden achievements + listens for the daily goal
 
 // tab: which bottom/side tab is highlighted for the route
 const ROUTES = {

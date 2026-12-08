@@ -41,7 +41,19 @@ export function modal(html, { onClose } = {}) {
   wrap.innerHTML = `<div class="modal" role="dialog" aria-modal="true">${html}</div>`;
   document.body.appendChild(wrap);
   requestAnimationFrame(() => wrap.classList.add('show'));
-  const close = () => { wrap.classList.remove('show'); setTimeout(() => wrap.remove(), 200); onClose?.(); };
+  let closed = false;
+  const onEsc = e => {
+    if (e.key !== 'Escape') return;
+    const all = document.querySelectorAll('.modal-backdrop');
+    if (all[all.length - 1] === wrap) { e.preventDefault(); e.stopImmediatePropagation(); close(); }
+  };
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    document.removeEventListener('keydown', onEsc, true);
+    wrap.classList.remove('show'); setTimeout(() => wrap.remove(), 200); onClose?.();
+  };
+  document.addEventListener('keydown', onEsc, true);
   wrap.addEventListener('click', e => { if (e.target === wrap || e.target.closest('[data-close]')) close(); });
   return { el: wrap.firstElementChild, close };
 }
