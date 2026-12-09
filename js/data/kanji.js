@@ -79,7 +79,7 @@ export const KANJI = [
     examples: [{ w: '金曜日', r: 'きんようび', m: 'Friday' }, { w: 'お金', r: 'おかね', m: 'money' }, { w: '金魚', r: 'きんぎょ', m: 'goldfish' }] },
   { char: '土', on: ['ド', 'ト'], kun: ['つち'], meanings: ['earth', 'soil'], strokes: 3, group: 'days',
     examples: [{ w: '土曜日', r: 'どようび', m: 'Saturday' }, { w: '土', r: 'つち', m: 'soil; earth' }, { w: '土地', r: 'とち', m: 'land' }] },
-  { char: '曜', on: ['ヨウ'], kun: [], meanings: ['weekday'], strokes: 18, group: 'days',
+  { char: '曜', on: ['ヨウ'], kun: [], meanings: ['day of the week'], strokes: 18, group: 'days',
     examples: [{ w: '曜日', r: 'ようび', m: 'day of the week' }, { w: '何曜日', r: 'なんようび', m: 'what day of the week' }] },
 
   // ───────────── Time ─────────────

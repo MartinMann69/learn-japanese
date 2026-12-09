@@ -121,7 +121,7 @@ export const BUILTIN_DECKS = [
   {
     id: 'family', name: 'Family', jp: 'かぞく', level: 'N5',
     cards: [
-      { id: 'kazoku', front: '家族', reading: 'かぞく', romaji: 'kazoku', back: 'family' },
+      { id: 'kazoku', front: '家族', reading: 'かぞく', romaji: 'kazoku', back: 'family', notes: 'Someone else\'s family: ご家族 (gokazoku).' },
       { id: 'chichi', front: '父', reading: 'ちち', romaji: 'chichi', back: 'father (my own)', notes: 'Use 父 for your own father when talking to others.' },
       { id: 'otousan', front: 'お父さん', reading: 'おとうさん', romaji: 'otōsan', back: 'father (someone else\'s) / Dad' },
       { id: 'haha', front: '母', reading: 'はは', romaji: 'haha', back: 'mother (my own)', notes: 'Use 母 for your own mother when talking to others.' },
@@ -130,10 +130,10 @@ export const BUILTIN_DECKS = [
       { id: 'oniisan', front: 'お兄さん', reading: 'おにいさん', romaji: 'oniisan', back: 'older brother (someone else\'s)' },
       { id: 'ane', front: '姉', reading: 'あね', romaji: 'ane', back: 'older sister (my own)' },
       { id: 'oneesan', front: 'お姉さん', reading: 'おねえさん', romaji: 'onēsan', back: 'older sister (someone else\'s)' },
-      { id: 'otouto', front: '弟', reading: 'おとうと', romaji: 'otōto', back: 'younger brother' },
-      { id: 'imouto', front: '妹', reading: 'いもうと', romaji: 'imōto', back: 'younger sister' },
-      { id: 'ryoushin', front: '両親', reading: 'りょうしん', romaji: 'ryōshin', back: 'parents' },
-      { id: 'kyoudai', front: '兄弟', reading: 'きょうだい', romaji: 'kyōdai', back: 'siblings / brothers' },
+      { id: 'otouto', front: '弟', reading: 'おとうと', romaji: 'otōto', back: 'younger brother (my own)', notes: 'Someone else\'s: 弟さん (otōtosan).' },
+      { id: 'imouto', front: '妹', reading: 'いもうと', romaji: 'imōto', back: 'younger sister (my own)', notes: 'Someone else\'s: 妹さん (imōtosan).' },
+      { id: 'ryoushin', front: '両親', reading: 'りょうしん', romaji: 'ryōshin', back: 'parents', notes: 'Someone else\'s: ご両親 (goryōshin).' },
+      { id: 'kyoudai', front: '兄弟', reading: 'きょうだい', romaji: 'kyōdai', back: 'siblings / brothers', notes: 'Someone else\'s: ご兄弟 (gokyōdai).' },
       { id: 'sofu', front: '祖父', reading: 'そふ', romaji: 'sofu', back: 'grandfather (my own)' },
       { id: 'ojiisan', front: 'おじいさん', reading: 'おじいさん', romaji: 'ojiisan', back: 'grandfather (someone else\'s) / old man' },
       { id: 'sobo', front: '祖母', reading: 'そぼ', romaji: 'sobo', back: 'grandmother (my own)' },
@@ -142,7 +142,7 @@ export const BUILTIN_DECKS = [
       { id: 'goshujin', front: 'ご主人', reading: 'ごしゅじん', romaji: 'goshujin', back: 'husband (someone else\'s)' },
       { id: 'tsuma', front: '妻', reading: 'つま', romaji: 'tsuma', back: 'wife (my own)' },
       { id: 'okusan', front: '奥さん', reading: 'おくさん', romaji: 'okusan', back: 'wife (someone else\'s)' },
-      { id: 'kodomo', front: '子ども', reading: 'こども', romaji: 'kodomo', back: 'child / children' },
+      { id: 'kodomo', front: '子ども', reading: 'こども', romaji: 'kodomo', back: 'child / children', notes: 'Someone else\'s child: お子さん (okosan).' },
     ],
   },
   {

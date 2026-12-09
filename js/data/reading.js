@@ -19,7 +19,7 @@ export const SENTENCES = [
     words: [w('いぬ', 'いぬ', 'dog'), w('ねこ', 'ねこ', 'cat')] },
   { id: 'r002', level: 1, parts: [['おいしい'], ['！']], en: 'Delicious!',
     words: [w('おいしい', 'おいしい', 'delicious, tasty')] },
-  { id: 'r003', level: 1, parts: [['いい'], ['ね'], ['！']], en: 'That’s nice!',
+  { id: 'r003', level: 1, parts: [['いい'], ['ね'], ['！']], en: 'Sounds good!',
     words: [w('いい', 'いい', 'good, nice')] },
   { id: 'r004', level: 1, parts: [['あなた'], ['は'], ['？']], en: 'And you?',
     words: [w('あなた', 'あなた', 'you')] },
