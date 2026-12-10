@@ -165,6 +165,7 @@ export function toggleDone(id, done) {
   h.done = target;
   h.doneAt = target ? Date.now() : null;
   h.updatedAt = Date.now();
+  h.doneChangedAt = h.updatedAt; // sync merges done/doneAt by this, separately from other edits
   let xp = 0;
   if (target && !h.xpGiven) {
     h.xpGiven = true; // set before addXP (which saves) so XP can never be paid twice
@@ -266,10 +267,13 @@ export function mountHomeworkSummary(el) {
   let sig = '';
   let celebrate = false;
   let unsub = null;
+  let tick = 0;
+  // The day is part of the signature so "Tomorrow"/"Today"/"Overdue" labels refresh after midnight.
+  const sigOf = s => dayKey() + '|' + JSON.stringify(s.homework || {});
 
   function draw() {
     const open = openHomework();
-    sig = JSON.stringify(getState().homework || {});
+    sig = sigOf(getState());
     if (!open.length) {
       if (celebrate) {
         el.hidden = false;
@@ -320,12 +324,23 @@ export function mountHomeworkSummary(el) {
     setTimeout(() => { if (el.isConnected) draw(); }, 550);
   });
 
-  // Re-draw when homework changes elsewhere (e.g. sync); detach once the home view is gone.
+  // Re-draw when homework changes elsewhere (e.g. sync) or the day changes; detach once the home view is gone.
+  function detach() {
+    unsub?.(); unsub = null;
+    clearInterval(tick);
+    document.removeEventListener('visibilitychange', check);
+  }
+  function check() {
+    if (!el.isConnected) { detach(); return; }
+    if (document.visibilityState === 'visible' && sigOf(getState()) !== sig && !el.querySelector('.is-leaving')) draw();
+  }
   unsub = subscribe(s => {
-    if (!el.isConnected) { unsub?.(); return; }
-    const next = JSON.stringify(s.homework || {});
+    if (!el.isConnected) { detach(); return; }
+    const next = sigOf(s);
     if (next !== sig && !el.querySelector('.is-leaving')) draw();
   });
+  tick = setInterval(check, 60_000);
+  document.addEventListener('visibilitychange', check);
 
   draw();
 }

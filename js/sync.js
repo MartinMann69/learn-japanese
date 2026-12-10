@@ -3,7 +3,7 @@
 //   initSync()              boot: wires triggers (store changes, tab visibility, online) and syncs ~2 s after start
 //   renderSyncSettings(el)  the "Sync between devices" card inside Settings
 //   syncNow({ manual })     run one sync cycle now → Promise<{ ok, pulled, pushed, kind?, error? }>
-//   mergeStates(a, b)       PURE merge of two app states (unit-tested in Node)
+//   mergeStates(a, b, {device}) PURE merge of two app states (unit-tested in Node); a = local when device is given
 //
 // Credentials live ONLY in localStorage 'hibi-sync' = { token, gistId, lastSync, lastRemoteUpdatedAt }.
 // The token is never part of the synced state, never logged and never put in a URL (Authorization header only).
@@ -12,8 +12,10 @@
 // is missing something. The merge only ever takes the max / union / newer value, so a device that overwrote the gist
 // with slightly stale data heals on the other device's next sync (that device still has its own data locally).
 import { getState, save, subscribe, replaceState } from './store.js';
-import { registerAchievements, checkAchievements } from './gamify.js';
+import { registerAchievements, checkAchievements, checkGoal } from './gamify.js';
 import { esc, toast, confirmDialog } from './ui.js';
+import { rolloverQuests } from './quests.js';
+import * as db from './db.js';
 
 // ===== MERGE START (pure: no DOM, no store; extracted and unit-tested in Node) =====
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -169,7 +171,127 @@ function mergeRepoItem(x, y) {
   const out = { ...older, ...newer };
   if (hasOwn(x, 'lastOpened') || hasOwn(y, 'lastOpened')) out.lastOpened = Math.max(toNum(x.lastOpened), toNum(y.lastOpened));
   if (Array.isArray(x.studied) || Array.isArray(y.studied)) out.studied = unionArr(asArr(newer.studied), asArr(older.studied));
+  // User edits carry per-field times (at[field], stamped by materials.js): the later edit of each field wins, so just
+  // opening the PDF on another device (lastOpened) never decides notes / done / lastPage.
+  const ax = isObj(x.at) ? x.at : {}, ay = isObj(y.at) ? y.at : {};
+  for (const k of ['notes', 'done', 'lastPage']) {
+    const a = toNum(ax[k]), b = toNum(ay[k]);
+    if (a === b) continue;
+    const src = a > b ? x : y;
+    if (hasOwn(src, k)) out[k] = src[k];
+  }
+  if (isObj(x.at) || isObj(y.at)) out.at = mergeMap(ax, ay, (p, q) => Math.max(toNum(p), toNum(q)));
   return out;
+}
+
+// Homework: the newest edit wins the record, but done/doneAt follow the newest done-toggle (doneChangedAt, stamped
+// by homework.js; older records fall back to doneAt), and xpGiven stays true once XP was paid on any device.
+function mergeHomeworkItem(x, y) {
+  const w = pickEdited(x, y);
+  if (!isObj(w)) return w;
+  const r = { ...w };
+  if (x?.xpGiven || y?.xpGiven) r.xpGiven = true;
+  if (isObj(x) && isObj(y)) {
+    const dt = h => toNum(h.doneChangedAt ?? (h.done ? h.doneAt : 0));
+    const d = dt(x) !== dt(y) ? (dt(x) > dt(y) ? x : y) : w;
+    if (d !== w) {
+      r.done = !!d.done;
+      r.doneAt = d.doneAt ?? null;
+      if (d.doneChangedAt != null) r.doneChangedAt = d.doneChangedAt;
+    }
+  }
+  return r;
+}
+
+// ---- additive counters: a per-device grow-only counter (G-counter) in state.sync.ctr ----
+// Max-merging counters loses progress made on two devices between syncs (20 XP on each → 20, not 40). So each
+// device records its own cumulative contribution in sync.ctr[deviceId] ('legacy' holds what existed before this
+// scheme); entries merge by max and the totals everyone reads (stats.xp, days[k].xp, quests.chests, …) are their
+// sum. This survives blind uploads and lost responses, because the record of who added what travels in the state.
+// Only done when mergeStates gets { device } (the sync engine); otherwise counters keep the plain max rule.
+const NOT_ADDITIVE = /^(best|max|min|longest)|At$/;
+const ADDITIVE_SECTIONS = { quests: ['totalCompleted', 'chests', 'weeklies'], speed: ['games'], speak: ['attempts', 'correct'],
+  kanji: ['written', 'lessons'], reading: ['correct'] };
+const CTR_DAYS = 60; // per-device day counters are kept this many days back; older days keep their totals (max)
+
+// The counters of a state as a nested object of numbers (days before cutoff, a dayNum, are left out).
+function counterVec(s, cutoff = 0) {
+  const nums = (o, filter) => {
+    const r = {};
+    if (isObj(o)) for (const [k, v] of Object.entries(o)) if (k !== '__proto__' && isNum(v) && !(filter && NOT_ADDITIVE.test(k))) r[k] = v;
+    return r;
+  };
+  const out = { stats: nums(s.stats, true), days: {} };
+  if (isObj(s.days)) for (const [k, d] of Object.entries(s.days)) if (dayNum(k) && dayNum(k) >= cutoff && isObj(d)) out.days[k] = nums(d);
+  for (const [sec, keys] of Object.entries(ADDITIVE_SECTIONS)) {
+    const o = isObj(s[sec]) ? s[sec] : {};
+    out[sec] = {};
+    for (const k of keys) if (isNum(o[k])) out[sec][k] = o[k];
+  }
+  return out;
+}
+// Element-wise op over nested number objects (missing = 0).
+function vecOp(a, b, f) {
+  const A = isObj(a) ? a : {}, B = isObj(b) ? b : {}, out = {};
+  for (const k of keysOf(A, B)) {
+    if (isObj(A[k]) || isObj(B[k])) out[k] = vecOp(A[k], B[k], f);
+    else if (isNum(A[k]) || isNum(B[k])) out[k] = f(toNum(A[k]), toNum(B[k]));
+  }
+  return out;
+}
+const vecMax = (a, b) => vecOp(a, b, Math.max);
+const vecAdd = (a, b) => vecOp(a, b, (x, y) => x + y);
+const vecSub = (a, b) => vecOp(a, b, (x, y) => Math.max(0, x - y));
+const ctrOf = s => (isObj(s.sync) && isObj(s.sync.ctr) ? s.sync.ctr : null);
+const isZero = v => (isObj(v) ? Object.values(v).every(isZero) : !toNum(v));
+
+// res = merged state (already a fresh clone), a = this device's state, b = the remote one.
+function mergeCounters(res, a, b, device) {
+  const ca = ctrOf(a), cb = ctrOf(b);
+  let newest = '';
+  for (const s of [a, b]) if (isObj(s.days)) for (const k of Object.keys(s.days)) if (dayNum(k) && k > newest) newest = k;
+  const cutoff = newest ? dayNum(shiftDay(newest, -CTR_DAYS)) : 0;
+  const trim = v => {
+    if (isObj(v) && isObj(v.days)) for (const k of Object.keys(v.days)) if (dayNum(k) < cutoff) delete v.days[k];
+    return v;
+  };
+  const ctr = {};
+  if (!ca && !cb) {
+    ctr.legacy = counterVec(res, cutoff); // first sync under this scheme: the old max totals become the shared base
+  } else {
+    for (const d of keysOf(ca || {}, cb || {})) if (d !== device) ctr[d] = trim(vecMax(ca?.[d], cb?.[d]));
+    // What this device added itself: its totals minus what it knows the others added.
+    let others = {};
+    for (const [d, v] of Object.entries(ca || ctr)) if (d !== device) others = vecAdd(others, v);
+    const own = trim(vecMax(vecMax(vecSub(counterVec(a, cutoff), others), ca?.[device]), cb?.[device]));
+    if (!isZero(own) || hasOwn(ca || {}, device) || hasOwn(cb || {}, device)) ctr[device] = own; // no empty entries
+  }
+  // Keep the entries compact: zero counters and empty groups are the same as missing ones.
+  const prune = v => {
+    for (const k of Object.keys(v)) {
+      if (isObj(v[k])) { prune(v[k]); if (!Object.keys(v[k]).length) delete v[k]; }
+      else if (!toNum(v[k])) delete v[k];
+    }
+    return v;
+  };
+  for (const v of Object.values(ctr)) prune(v);
+  let total = {};
+  for (const v of Object.values(ctr)) total = vecAdd(total, v);
+  // Totals = the sum; never below the plain max (protects against a state written by an older app version).
+  const put = (obj, sums) => { for (const [k, v] of Object.entries(sums)) if (isNum(v)) obj[k] = Math.max(toNum(obj[k]), v); };
+  if (!isObj(res.stats)) res.stats = {};
+  put(res.stats, total.stats || {});
+  if (!isObj(res.days)) res.days = {};
+  for (const [k, d] of Object.entries(total.days || {})) {
+    if (!isObj(res.days[k])) res.days[k] = { xp: 0, answered: 0, correct: 0 };
+    put(res.days[k], d);
+  }
+  for (const sec of Object.keys(ADDITIVE_SECTIONS)) {
+    if (!total[sec] || !Object.keys(total[sec]).length) continue;
+    if (!isObj(res[sec])) res[sec] = {};
+    put(res[sec], total[sec]);
+  }
+  res.sync = { ...(isObj(res.sync) ? res.sync : {}), ctr };
 }
 
 // Quests (same rules as quests.js mergeQuests): a later day replaces the older one, the same day merges per quest
@@ -255,8 +377,9 @@ function pruneDeleted(s) {
 }
 
 // Merge two complete app states. Pure: inputs are never modified, the result shares no objects with them.
-// Commutative (the "newer" state is chosen by updatedAt with a deterministic tie-break) and idempotent.
-export function mergeStates(a, b) {
+// Commutative (the "newer" state is chosen by updatedAt with a deterministic tie-break) and idempotent — except
+// that with opts.device (a = this device's state) additive counters are merged as per-device G-counters (above).
+export function mergeStates(a, b, { device = null } = {}) {
   if (!isObj(a) && !isObj(b)) return {};
   if (!isObj(b)) return clone(a);
   if (!isObj(a)) return clone(b);
@@ -277,10 +400,7 @@ export function mergeStates(a, b) {
   set('repoMaterials', mergeMap(N.repoMaterials, O.repoMaterials, mergeRepoItem));
   for (const k of ['decks', 'cards']) set(k, mergeMap(N[k], O[k], pickEdited));
   // homework: newest edit wins, but once XP was paid on any device it stays paid
-  set('homework', mergeMap(N.homework, O.homework, (x, y) => {
-    const w = pickEdited(x, y);
-    return isObj(w) && (x?.xpGiven || y?.xpGiven) ? { ...w, xpGiven: true } : w;
-  }));
+  set('homework', mergeMap(N.homework, O.homework, mergeHomeworkItem));
   set('deleted', mergeMap(N.deleted, O.deleted, (x, y) => Math.max(toNum(x), toNum(y))));
   set('quests', mergeQuests(N.quests, O.quests));
   set('speed', mergeSpeed(N.speed, O.speed));
@@ -290,6 +410,7 @@ export function mergeStates(a, b) {
   out.updatedAt = Math.max(ua, ub);
 
   const res = clone(out);
+  if (typeof device === 'string' && device) mergeCounters(res, a, b, device); // a = this device's state
   pruneDeleted(res);
   return res;
 }
@@ -326,6 +447,24 @@ function saveCfg(patch) {
   return c;
 }
 function clearCfg() { try { localStorage.removeItem(CFG_KEY); } catch { /* ignore */ } }
+
+// Stable id of this browser profile, the key of its entry in state.sync.ctr (see mergeCounters).
+const DEVICE_KEY = 'hibi-device';
+let deviceFallback = null;
+function deviceId() {
+  const fresh = () => 'd' + (globalThis.crypto?.randomUUID?.() || (Math.random().toString(36).slice(2) + Date.now().toString(36))).replace(/-/g, '').slice(0, 16);
+  try {
+    let id = localStorage.getItem(DEVICE_KEY);
+    if (!id || !/^d[0-9a-z]+$/.test(id)) { id = fresh(); localStorage.setItem(DEVICE_KEY, id); }
+    return id;
+  } catch { return (deviceFallback ||= fresh()); }
+}
+// A copy of the state with this device's own counter entry brought up to date (for uploads without a merge).
+function withOwnCounters(s) {
+  const r = clone(s);
+  mergeCounters(r, s, s, deviceId());
+  return r;
+}
 export function isSyncConnected() { return !!loadCfg(); }
 
 // ---------------- achievements ----------------
@@ -537,10 +676,18 @@ async function cycle(manual) {
       retryLater();
       return { ok: false, kind: 'busy' };
     }
+    // Roll this device's quest day over first, so a newer day from the other device can't drop an unopened chest.
+    rolloverQuests();
     if (remote) {
       const local = getState();
-      const merged = mergeStates(local, remote);
-      if (!sameData(merged, local)) { applyMerged(merged); pulled = true; }
+      const merged = mergeStates(local, remote, { device: deviceId() });
+      const strip = x => ({ ...x, sync: undefined });
+      if (!sameData(strip(merged), strip(local))) { applyMerged(merged); pulled = true; }
+      else if (canon(merged.sync ?? null) !== canon(local.sync ?? null)) {
+        // Only the per-device counter bookkeeping changed: store it without re-rendering the page.
+        applying = true;
+        try { local.sync = merged.sync; save(); } finally { applying = false; }
+      }
     }
 
     // Sync achievements are unlocked before the push so they travel in the same upload (no extra push for them).
@@ -548,7 +695,12 @@ async function cycle(manual) {
     try { checkAchievements({ syncDone: true, syncPulled: pulled }); } finally { applying = false; }
 
     // 3. push if GitHub is missing anything
-    const snapshot = clone(getState());
+    const snapshot = remote ? clone(getState()) : withOwnCounters(getState());
+    if (!remote && canon(snapshot.sync ?? null) !== canon(getState().sync ?? null)) {
+      // keep the counter bookkeeping we upload, so the next cycle doesn't see a difference and upload again
+      applying = true;
+      try { getState().sync = clone(snapshot.sync); save(); snapshot.updatedAt = getState().updatedAt; } finally { applying = false; }
+    }
     let pushed = false;
     if (!gistId) {
       const g = await createGist(token, snapshot);
@@ -580,8 +732,17 @@ async function cycle(manual) {
 
 // Install the merged state without treating it as a local change, then refresh the page if that's safe.
 function applyMerged(merged) {
+  const images = st => new Set(Object.values(isObj(st?.cards) ? st.cards : {}).map(c => c?.imageId).filter(Boolean));
+  const before = images(getState());
   applying = true;
-  try { replaceState(merged); } finally { applying = false; }
+  try {
+    replaceState(merged);
+    // Merged XP (or a lower goal from the other device) may reach today's goal without any local addXP crossing it.
+    if (checkGoal()) save();
+  } finally { applying = false; }
+  // Card images live only in this device's IndexedDB: drop the ones whose cards were deleted on another device.
+  const after = images(getState());
+  for (const id of before) if (!after.has(id)) db.deleteImage(id).catch(() => { /* ignore */ });
   settingsSnap = snapSettings(getState().settings);
   rerenderIfSafe();
 }
@@ -605,7 +766,7 @@ function pushOnHide() {
   const cfg = loadCfg();
   // (Allowed during a study session: this only uploads, it never swaps the state under the session.)
   if (!cfg || !cfg.gistId || !dirty || !syncedOnce || hidePushing || !navigator.onLine) return;
-  const snapshot = clone(getState());
+  const snapshot = withOwnCounters(getState());
   const body = JSON.stringify({ files: { [FILE]: { content: payload(snapshot) } } });
   if (new Blob([body]).size > KEEPALIVE_MAX) return; // too big for keepalive → next visible sync handles it
   clearTimeout(pushTimer);

@@ -361,6 +361,12 @@ function ensureToday() {
 
 const later = fn => setTimeout(() => { try { fn(); } catch (e) { console.error(e); } }, 0);
 
+// Roll this device's quest day over (paying a pending chest) — sync calls this before merging, so a newer day
+// pulled from another device can't silently drop an unopened chest. Returns true if the day changed.
+export function rolloverQuests() {
+  try { return ensureToday(); } catch (e) { console.error(e); return false; }
+}
+
 function onActivity(e) {
   if (!e || !e.type) return;
   ensureToday();
@@ -390,7 +396,7 @@ function onActivity(e) {
   later(() => {
     for (const quest of completed) {
       const d = QUEST_DEFS[quest.type];
-      toast(`<b>Quest complete!</b><br>${esc(questText(quest))} · +${quest.reward} XP`,
+      toast(`<b>Quest complete!</b><br>${esc(questText(quest))} · +${Number(quest.reward) || 0} XP`,
         { icon: d?.ja ? `<span lang="ja">${esc(d.icon)}</span>` : esc(d?.icon || '🎯'), timeout: 4000, cls: 'gold' });
     }
     if (allDone && !q.chestClaimed) toast(`<b>All ${q.list.length} quests done!</b><br>Open your bonus chest for +${CHEST_XP} XP.`, { icon: '🎁', timeout: 5000, cls: 'gold' });
@@ -447,11 +453,13 @@ function refresh(force = false) {
   for (const w of mounted) { try { draw(w); } catch (e) { console.error(e); } }
 }
 
-// Once a minute (while something is mounted): roll over at midnight, update "new quests in…".
+// Once a minute: roll over at midnight; while something is mounted also update "new quests in…".
 function tick() {
   for (const w of [...mounted]) if (!w.el.isConnected) mounted.delete(w);
-  if (!mounted.size) return;
-  if (ensureToday()) { refresh(true); later(checkWeekly); return; }
+  // Roll over at midnight even when no quest widget is on screen (keeps a pending chest from being lost to sync).
+  const rolled = ensureToday();
+  if (!mounted.size) { if (rolled) later(checkWeekly); return; }
+  if (rolled) { refresh(true); later(checkWeekly); return; }
   const left = timeLeft();
   for (const w of mounted) w.el.querySelectorAll('[data-quest-left]').forEach(n => { n.textContent = left; });
 }
@@ -499,6 +507,8 @@ function timeLeft() {
 }
 
 function rowHTML(w, q) {
+  // Numbers only into the markup (quest data can arrive from a backup file or a sync).
+  q = { ...q, target: Number(q.target) || 0, progress: Number(q.progress) || 0, reward: Number(q.reward) || 0 };
   const d = QUEST_DEFS[q.type] || { icon: '🎯', hint: '' };
   const pct = Math.round((Math.min(q.progress, q.target) / q.target) * 100) || 0;
   const recent = justDone.has(q.id) && Date.now() - justDone.get(q.id) < 4000 && !w.seen.has(q.id);

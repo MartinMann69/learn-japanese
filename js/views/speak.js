@@ -4,7 +4,7 @@
 //  - Shadowing: listen (TTS) → repeat out loud → grade yourself. Works everywhere, also offline.
 // State: state.speak = { attempts, correct, words: { [targetText]: bestScore 0..1 }, updatedAt }.
 import { getState, save } from '../store.js';
-import { addXP, recordAnswer, checkAchievements, registerAchievements, activity } from '../gamify.js';
+import { addXP, recordAnswer, srsFor, checkAchievements, registerAchievements, activity } from '../gamify.js';
 import { esc, shuffle, sfx, buzz, speak as tts, toast } from '../ui.js';
 import { openSession, continueButton } from '../overlay.js';
 import { listDecks, getCards, allCards, srsKey } from '../cards.js';
@@ -853,7 +853,9 @@ function startSession(set, startMode) {
     const sc = Math.round(Math.max(0, Math.min(1, score)) * 100) / 100;
     if (prev === undefined || sc > prev) sp.words[item.key] = sc;
     sp.updatedAt = Date.now();
-    if (item.card) recordAnswer(srsKey(item.card), correct);
+    // Pronunciation is not recall: never demote a vocab card for an ASR miss / Skip,
+    // and never mark an unintroduced card as seen (that would skip vocab's intro).
+    if (item.card && correct && srsFor(srsKey(item.card)).seen > 0) recordAnswer(srsKey(item.card), true);
     run.done++;
     let gain = 0;
     if (correct) {

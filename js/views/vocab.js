@@ -256,7 +256,8 @@ export function parseImport(text, max = 500) {
     }
     let row;
     if (header) {
-      const get = k => (header[k] >= 0 ? parts[header[k]] || '' : '');
+      // (strip the ' our CSV export puts before a leading = + - @, see toCSV)
+      const get = k => (header[k] >= 0 ? (parts[header[k]] || '').replace(/^'(?=[=+\-@\t])/, '') : '');
       row = { front: get('front'), reading: get('reading'), romaji: get('romaji'), back: get('back'), notes: get('notes') };
       const rd = readingFrom(row.reading);
       if (rd) { row.reading = rd.reading; row.romaji ||= rd.romaji; }
@@ -293,8 +294,11 @@ export function parseImport(text, max = 500) {
 
 export function toCSV(list) {
   const q = v => {
-    const s = String(v ?? '').replace(/\r?\n/g, ' ');
-    return /[",;\t]/.test(s) || /^\s|\s$/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    let s = String(v ?? '').replace(/\r?\n/g, ' ');
+    // Spreadsheets run a cell starting with = + - @ (or tab / CR) as a formula: prefix ' so it stays text.
+    const risky = /^[=+\-@\t\r]/.test(s);
+    if (risky) s = "'" + s;
+    return risky || /[",;\t]/.test(s) || /^\s|\s$/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const rows = list.map(c => [c.front, c.reading, c.romaji, c.back, c.notes].map(q).join(','));
   return ['front,reading,romaji,meaning,notes', ...rows].join('\r\n') + '\r\n';
@@ -354,13 +358,21 @@ function overallStats() {
   return { seen, familiar, mastered };
 }
 // Thumbnails: images live in IndexedDB on the device that made them (not synced).
-function loadImages(scope) {
+// Picture ids known to be missing on this device (synced cards made elsewhere).
+const imgMissing = new Set();
+// Can this card be studied here? A card whose picture is missing still works if it has a word and a meaning.
+const usableHere = c => !c.imageId || !imgMissing.has(c.imageId) || (!!display(c) && !!c.back);
+const hasPicHere = c => !!c.imageId && !imgMissing.has(c.imageId);
+// onMissing(img): optional handler for a missing picture marked data-q (the question of a flip card).
+function loadImages(scope, onMissing = null) {
   $$('img[data-img]', scope).forEach(async img => {
     const id = img.dataset.img;
     img.removeAttribute('data-img');
     const url = await cards.getImageURL(id).catch(() => null);
+    if (!url) imgMissing.add(id);
     if (!img.isConnected) return;
     if (url) img.src = url;
+    else if (onMissing && img.hasAttribute('data-q')) onMissing(img);
     else img.replaceWith(Object.assign(document.createElement('span'), {
       className: img.className + ' vocab-noimg', textContent: '🖼️', title: 'Picture not available on this device',
     }));
@@ -868,8 +880,9 @@ function buildPlan({ deckId = null, due = false }, length) {
   const now = Date.now();
   const R = c => srsFor(key(c));
   const byDue = (a, b) => R(a).due - R(b).due;
-  if (due) return cards.dueCards().filter(studyable).sort(byDue).slice(0, length).map(card => ({ card, isNew: false }));
-  const all = cards.getCards(deckId).filter(studyable);
+  const ok = c => studyable(c) && usableHere(c);
+  if (due) return cards.dueCards().filter(ok).sort(byDue).slice(0, length).map(card => ({ card, isNew: false }));
+  const all = cards.getCards(deckId).filter(ok);
   const dueList = all.filter(c => R(c).seen && R(c).due <= now).sort(byDue).slice(0, length);
   let room = length - dueList.length;
   const fresh = all.filter(c => !R(c).seen).slice(0, Math.max(0, Math.min(room, MAX_NEW)));
@@ -890,6 +903,12 @@ function startStudy(opts) {
   const length = Math.max(5, Number(getState().settings.sessionLength) || 20);
   const first = buildPlan(opts, length);
   if (!first.length) return false;
+  // Find out early which pictures this device doesn't have (cards synced from another device).
+  for (const { card } of first) {
+    if (card.imageId && !imgMissing.has(card.imageId)) {
+      cards.getImageURL(card.imageId).then(u => { if (!u) imgMissing.add(card.imageId); }).catch(() => {});
+    }
+  }
 
   let run = null, closed = false;
   const sess = openSession({ confirmClose: () => !!run && run.asked > 0 && !run.finished, onClose: () => { closed = true; } });
@@ -939,7 +958,7 @@ function startStudy(opts) {
     return out;
   }
   function pickMode(item, box, dm, dr, canType, long) {
-    if (item.card.imageId) return 'flip';
+    if (hasPicHere(item.card)) return 'flip';
     const canMC = dm.length === 3, canRMC = dr.length === 3 && !!display(item.card);
     if (item.isNew && !item.reinforced && !item.tries) return canMC ? 'mc' : 'flip';
     const w = box <= 1 ? { mc: 3, rmc: 1, type: 0.6, flip: 1 }
@@ -958,10 +977,12 @@ function startStudy(opts) {
 
   function ask(item) {
     const card = item.card, box = srsFor(key(card)).box;
+    if (!usableHere(card)) { run.q = null; return next(); } // picture-only card whose picture isn't on this device
     const target = card.reading || card.front;
     const canType = isKanaText(target);
-    const dm = card.imageId ? [] : distractors(card, false);
-    const dr = card.imageId ? [] : distractors(card, true);
+    const pic = hasPicHere(card);
+    const dm = pic ? [] : distractors(card, false);
+    const dr = pic ? [] : distractors(card, true);
     const mode = pickMode(item, box, dm, dr, canType, [...looseKana(target)].length > 10);
     const q = { item, card, box, mode, shownAt: Date.now(), done: false };
     run.q = q;
@@ -1158,11 +1179,12 @@ function startStudy(opts) {
   function askFlip(q) {
     const c = q.card;
     const furigana = false;
+    const pic = hasPicHere(c);
     sess.stage.innerHTML = `
       <div class="q vocab-q">
-        <p class="eyebrow">${c.imageId ? 'What is this?' : 'Do you know this word?'}</p>
+        <p class="eyebrow">${pic ? 'What is this?' : 'Do you know this word?'}</p>
         <div class="q-card vocab-flip">
-          ${c.imageId ? `<img class="vocab-img" data-img="${esc(c.imageId)}" alt="Card picture">` : wordHTML(c, furigana)}
+          ${pic ? `<img class="vocab-img" data-q data-img="${esc(c.imageId)}" alt="Card picture">` : wordHTML(c, furigana)}
           <div class="vocab-flip-back" hidden>
             ${answerHTML(c)}
             ${c.notes ? `<p class="vocab-notes">${esc(c.notes)}</p>` : ''}
@@ -1175,7 +1197,20 @@ function startStudy(opts) {
           <button class="btn success big" data-g="1">✓ Good <small class="vocab-k">2</small></button>
         </div>
       </div>`;
-    loadImages(sess.stage);
+    // The picture turned out to be missing here (card synced from another device): ask the word instead,
+    // or skip a picture-only card rather than make the learner grade a blank placeholder.
+    loadImages(sess.stage, img => {
+      if (!alive() || run.q !== q || q.done) return;
+      if (usableHere(c)) {
+        img.outerHTML = wordHTML(c, furigana);
+        const eb = $('.eyebrow', sess.stage);
+        if (eb) eb.textContent = 'Do you know this word?';
+      } else {
+        q.done = true;
+        sess.setKeys(null);
+        next();
+      }
+    });
     wireSay(c);
     const showBtn = $('.vocab-show', sess.stage), gradeBox = $('.vocab-grade', sess.stage);
     let shown = false;
@@ -1227,7 +1262,7 @@ function startStudy(opts) {
     }
     sess.setXP(run.xp);
     const avgMs = run.times.length ? Math.round(run.times.reduce((a, b) => a + b, 0) / run.times.length) : 0;
-    checkAchievements({ sessionDone: true, questions: run.asked, avgMs });
+    checkAchievements({ sessionDone: true, questions: run.asked, avgMs, timed: run.times.length });
     const acc = run.asked ? Math.round((run.correct / run.asked) * 100) : 0;
     const wrong = [...run.wrong.values()];
     const learned = run.introduced.size;

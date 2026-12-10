@@ -225,9 +225,13 @@ export function render(root) {
     if (d.classList?.contains('hw-g-done')) { ui.doneOpen = d.open; saveUI(ui); return; }
     if (!d.classList?.contains('hw-menu') || !d.open) return;
     closeMenus(d);
-    // Open upwards when the item is near the bottom of the screen (e.g. above the tab bar).
+    // Open upwards when the pop wouldn't fit below the button: measure against the
+    // bottom tab bar's top (phones; it's a side rail from 900px up) and the pop's real height.
     const r = d.getBoundingClientRect();
-    d.classList.toggle('up', window.innerHeight - r.bottom < 190);
+    const pop = d.querySelector('.hw-menu-pop');
+    const tb = document.querySelector('.tabbar');
+    const limit = tb && !window.matchMedia('(min-width: 900px)').matches ? tb.getBoundingClientRect().top : window.innerHeight;
+    d.classList.toggle('up', limit - r.bottom < (pop ? pop.offsetHeight : 150) + 12);
   }, true);
 
   const onDocClick = e => { if (!e.target.closest('.hw-menu')) closeMenus(); };

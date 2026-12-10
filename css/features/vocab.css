@@ -106,7 +106,7 @@
 .vocab-added { color: var(--success); font-weight: 700; }
 .vocab-form .modal-actions.spread { flex-wrap: wrap; }
 
-.vocab-import select { width: 100%; font-weight: 400; }
+.vocab-import select { width: 100%; font-weight: 400; font-size: 1rem; /* <16px makes iOS Safari zoom on focus */ }
 .vocab-import textarea { font-family: var(--font-ui); resize: vertical; min-height: 120px; }
 .vocab-import-help { margin: 0; line-height: 1.6; }
 .vocab-file { align-self: flex-start; cursor: pointer; font-weight: 700; }

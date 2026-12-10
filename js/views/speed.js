@@ -593,12 +593,12 @@ function createGame(session, cfg, playAgain) {
     const record = g.score > prevBest;
     recordGame(cfg.mode, g.score);
     activity('speed-score', { score: g.score, mode: cfg.mode });
-    activity('session', { kind: 'speed', questions: g.answered, correct: g.correct, perfect: g.wrong === 0, score: g.score, mode: cfg.mode });
+    activity('session', { kind: 'speed', questions: g.answered, correct: g.correct, perfect: g.wrong === 0 && g.answered >= 5, score: g.score, mode: cfg.mode });
     const xp = xpFor(g.correct);
     addXP(xp, 'speed');
     session.setXP(xp);
     const avgMs = g.times.length ? Math.round(g.times.reduce((a, b) => a + b, 0) / g.times.length) : 0;
-    checkAchievements({ sessionDone: true, questions: g.answered, avgMs });
+    checkAchievements({ sessionDone: true, questions: g.answered, avgMs, timed: g.times.length });
 
     const acc = Math.round((g.correct / g.answered) * 100);
     const title = record ? ['新記録！', 'New record!']

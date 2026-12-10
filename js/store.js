@@ -55,20 +55,49 @@ function load() {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return DEFAULTS();
-    return merge(DEFAULTS(), JSON.parse(raw));
+    return fromSaved(JSON.parse(raw));
   } catch {
     return DEFAULTS();
   }
 }
 
-// Deep-merge saved data over defaults so new fields get sensible values.
+// Deep-merge saved data over defaults so new fields get sensible values. The defaults double as a type schema:
+// a field whose default is a number / boolean / string only accepts that type (backups and synced data are
+// untrusted, and these values end up in markup), and a section whose default is an object only accepts an object.
 function merge(base, saved) {
-  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return saved ?? base;
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return base;
   const out = { ...base };
   for (const [k, v] of Object.entries(saved)) {
-    out[k] = base[k] && typeof base[k] === 'object' && !Array.isArray(base[k]) ? merge(base[k], v) : v;
+    if (k === '__proto__') continue;
+    const b = base[k];
+    if (b && typeof b === 'object' && !Array.isArray(b)) out[k] = merge(b, v);
+    else if (typeof b === 'number') out[k] = v !== null && v !== '' && Number.isFinite(+v) ? +v : b;
+    else if (typeof b === 'boolean') out[k] = typeof v === 'boolean' ? v : b;
+    else if (typeof b === 'string') out[k] = typeof v === 'string' ? v : b;
+    else if (Array.isArray(b)) out[k] = Array.isArray(v) ? v : b;
+    else out[k] = v; // null defaults (streak.lastDay) and unknown keys
   }
   return out;
+}
+
+// merge() over defaults plus the per-day counters (a map, so not covered by the default schema).
+function fromSaved(obj) {
+  const s = merge(DEFAULTS(), obj);
+  for (const [k, d] of Object.entries(s.days)) {
+    if (!d || typeof d !== 'object' || Array.isArray(d)) { delete s.days[k]; continue; }
+    for (const f of ['xp', 'answered', 'correct']) d[f] = Number(d[f]) || 0;
+  }
+  return s;
+}
+
+// Another tab / window of the app saved: pick its state up (without saving again) so this tab's next save()
+// doesn't overwrite that progress with stale data. The 'storage' event never fires in the tab that saved.
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('storage', e => {
+    if (e.key !== KEY) return;
+    try { state = e.newValue ? fromSaved(JSON.parse(e.newValue)) : DEFAULTS(); } catch { return; }
+    listeners.forEach(fn => fn(state));
+  });
 }
 
 export function getState() { return state; }
@@ -88,14 +117,14 @@ export function exportJSON() { return JSON.stringify(state, null, 2); }
 export function importJSON(text) {
   const data = JSON.parse(text);
   if (!data || typeof data !== 'object' || !data.stats) throw new Error('This file does not look like a Hibi backup.');
-  state = merge(DEFAULTS(), data);
+  state = fromSaved(data);
   save();
 }
 
 export function resetAll() { state = DEFAULTS(); save(); }
 
 // Replace the whole state (used by sync after merging with another device).
-export function replaceState(obj) { state = merge(DEFAULTS(), obj); save(); }
+export function replaceState(obj) { state = fromSaved(obj); save(); }
 
 export function defaults() { return DEFAULTS(); }
 

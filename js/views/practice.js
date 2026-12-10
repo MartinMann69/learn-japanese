@@ -3,7 +3,7 @@ import { getState, save } from '../store.js';
 import { CHARS } from '../data/kana.js';
 import { recordAnswer, addXP, checkAchievements, srsFor, activity, registerAchievements } from '../gamify.js';
 import { scoreDrawing, createStrokeAnimator, preloadStrokes, userDrawingSVG, KANJIVG_URL } from '../strokes.js';
-import { $, esc, shuffle, sfx, buzz, speak, canSpeak, confirmDialog } from '../ui.js';
+import { $, esc, shuffle, sfx, buzz, speak, canSpeak, confirmDialog, modalOpen, closeAllModals } from '../ui.js';
 
 export const MODES = {
   mc:      { name: 'Recognise', icon: 'あ→a', desc: 'See the kana, pick the reading' },
@@ -68,20 +68,29 @@ function openOverlay(push = true) {
     </div>`;
   document.body.classList.add('no-scroll');
   if (push) history.pushState({ overlay: true }, '');
+  document.activeElement?.blur?.(); // keys must not reach the page underneath
   $('.p-close', ov).addEventListener('click', tryClose);
   document.removeEventListener('keydown', onKey);
   document.addEventListener('keydown', onKey);
 }
 
+let closing = false;
 async function tryClose() {
-  if (active && !active.finished && active.asked > 0) {
-    const ok = await confirmDialog('Stop this session? Everything you answered so far is already saved.', { ok: 'Stop' });
-    if (!ok) return;
-  }
-  history.back(); // triggers popstate → closeOverlay
+  if (closing) return; // no stacked "Stop?" dialogs
+  closing = true;
+  const s = active;
+  try {
+    if (s && !s.finished && s.asked > 0) {
+      const ok = await confirmDialog('Stop this session? Everything you answered so far is already saved.', { ok: 'Stop' });
+      if (!ok) return;
+    }
+    // A back press during the dialog may already have closed this session: don't pop another history entry.
+    if (s && active === s && !$('#overlay').hidden) history.back(); // triggers popstate → closeOverlay
+  } finally { closing = false; }
 }
 
 function closeOverlay() {
+  closeAllModals(); // e.g. a "Stop?" dialog left open by the back button
   const ov = $('#overlay');
   ov.hidden = true;
   ov.innerHTML = '';
@@ -96,7 +105,7 @@ function closeOverlay() {
 window.addEventListener('popstate', () => { if (active && !$('#overlay').hidden) closeOverlay(); });
 
 let keyHandler = null;
-function onKey(e) { keyHandler?.(e); }
+function onKey(e) { if (!modalOpen()) keyHandler?.(e); } // keys belong to an open dialog, not the question
 
 function updateTop() {
   const s = active;
@@ -713,7 +722,7 @@ function finish() {
   s.xp += bonus;
   addXP(bonus, 'session');
   const avgMs = s.times.length ? Math.round(s.times.reduce((a, b) => a + b, 0) / s.times.length) : 0;
-  checkAchievements({ sessionDone: true, questions: s.asked, avgMs });
+  checkAchievements({ sessionDone: true, questions: s.asked, avgMs, timed: s.times.length });
   sfx.done();
   updateTop();
   const acc = s.asked ? Math.round((s.correct / s.asked) * 100) : 0;
@@ -752,5 +761,10 @@ function finish() {
   $('.r-again').addEventListener('click', () => restart(s.chars));
   $('.r-mistakes')?.addEventListener('click', () => restart(wrong.length >= 2 ? wrong : [...wrong, ...s.chars.filter(c => !s.wrongIds.has(c.id)).slice(0, 3)]));
   $('.r-done').addEventListener('click', () => history.back());
-  keyHandler = e => { if (e.key === 'Enter') history.back(); };
+  // Enter = Done, unless a button has focus (then Enter activates that button natively).
+  keyHandler = e => {
+    if (e.key !== 'Enter' || e.target?.closest?.('button, a, input, textarea, select')) return;
+    e.preventDefault();
+    history.back();
+  };
 }

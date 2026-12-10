@@ -35,7 +35,12 @@ async function patchItem(item, patch) {
   if (item.repo) {
     const s = getState();
     s.repoMaterials ||= {};
-    s.repoMaterials[item.id] = { ...(s.repoMaterials[item.id] || {}), ...patch };
+    // Per-field edit times so sync can merge notes/done/lastPage field by field (an open on
+    // another device must not decide which notes win).
+    const old = s.repoMaterials[item.id] || {}, now = Date.now();
+    const at = { ...(old.at && typeof old.at === 'object' ? old.at : {}) };
+    for (const k of Object.keys(patch)) at[k] = now;
+    s.repoMaterials[item.id] = { ...old, ...patch, at, updatedAt: now };
     save();
   } else {
     await db.updateMeta(item.id, patch);
@@ -61,7 +66,7 @@ async function getPdfData(item) {
 export function render(root, params) {
   const id = params[0] ? decodeURIComponent(params.join('/')) : null;
   if (id) return renderViewer(root, id);
-  renderList(root);
+  return renderList(root);
 }
 
 // ---------- list ----------
@@ -359,7 +364,8 @@ function renderViewer(root, id) {
       if (disposed) return;
       if (!data) throw new Error('This file could not be read on this device.');
       blobUrl = URL.createObjectURL(data);
-      pdf = await lib.getDocument({ data: await data.arrayBuffer() }).promise;
+      // isEvalSupported:false — pdf.js < 4.2.67 compiles font glyphs with `new Function` (CVE-2024-4367).
+      pdf = await lib.getDocument({ data: await data.arrayBuffer(), isEvalSupported: false }).promise;
       if (disposed) { pdf.destroy?.(); return; }
       await layoutPages();
       if (disposed) return;
@@ -379,8 +385,15 @@ function renderViewer(root, id) {
     el.innerHTML = done
       ? `<span class="study-done">✓ Studied today · ${(item.studied || []).length}× total</span>`
       : `<button class="btn success small v-study">✓ I studied this today <b>+${STUDY_XP} XP</b></button>`;
-    $('.v-study', el)?.addEventListener('click', async () => {
-      await patchItem(item, { studied: [...(item.studied || []), dayKey()] });
+    $('.v-study', el)?.addEventListener('click', async ev => {
+      const btn = ev.currentTarget;
+      // Guard against a double tap while the IndexedDB write is pending.
+      if (btn.disabled || (item.studied || []).includes(dayKey())) return;
+      btn.disabled = true;
+      const studied = [...(item.studied || []), dayKey()];
+      item.studied = studied;
+      try { await patchItem(item, { studied }); }
+      catch (e) { btn.disabled = false; item.studied = studied.slice(0, -1); throw e; }
       getState().stats.pdfStudySessions++;
       save();
       addXP(STUDY_XP, 'study');

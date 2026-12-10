@@ -22,7 +22,7 @@
 .hw-add-title { flex: 1 1 260px; min-width: 0; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 10px 12px; font-size: 1rem; }
 .hw-add-row { display: flex; gap: 8px; align-items: center; flex: 1 1 auto; min-width: 0; justify-content: flex-end; }
 .hw-add-due { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: .85rem; color: var(--muted); flex: 1 1 auto; min-width: 0; }
-.hw-add-due input { flex: 1 1 auto; min-width: 0; width: 100%; max-width: 170px; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 8px 10px; color: var(--ink); }
+.hw-add-due input { flex: 1 1 auto; min-width: 0; width: 100%; max-width: 170px; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 8px 10px; color: var(--ink); font-size: 1rem; /* <16px makes iOS Safari zoom on focus */ }
 .hw-add .btn.primary { white-space: nowrap; }
 @media (min-width: 640px) { .hw-add-row { flex: 0 0 auto; } .hw-add-due { flex: 0 0 auto; } }
 
@@ -65,7 +65,7 @@ a.hw-pdf:hover { text-decoration: underline; }
 .hw-menu > summary { list-style: none; cursor: pointer; border-color: transparent; background: transparent; font-weight: 800; color: var(--muted); }
 .hw-menu > summary::-webkit-details-marker { display: none; }
 .hw-menu > summary:hover, .hw-menu[open] > summary { background: var(--surface-2); color: var(--ink); }
-.hw-menu-pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 15; min-width: 190px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-lg); padding: 6px; display: flex; flex-direction: column; animation: fade-in .12s ease; }
+.hw-menu-pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 25; /* above .tabbar (20), below #overlay (50) */ min-width: 190px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-lg); padding: 6px; display: flex; flex-direction: column; animation: fade-in .12s ease; }
 .hw-menu.up .hw-menu-pop { top: auto; bottom: calc(100% + 4px); }
 .hw-menu-pop button { border: 0; background: none; text-align: left; padding: 10px 12px; border-radius: 10px; font-weight: 700; white-space: nowrap; }
 .hw-menu-pop button:hover, .hw-menu-pop button:focus-visible { background: var(--surface-2); }

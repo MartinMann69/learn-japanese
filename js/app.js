@@ -1,7 +1,7 @@
 // App shell: routing, status chips, global event reactions, service worker.
 import { getState, subscribe, today } from './store.js';
 import { on, levelInfo, liveStreak, checkAchievements } from './gamify.js';
-import { $, $$, toast, confetti, sfx, esc } from './ui.js';
+import { $, $$, toast, confetti, sfx, esc, closeAllModals } from './ui.js';
 import * as home from './views/home.js';
 import * as kana from './views/kana.js';
 import * as materials from './views/materials.js';
@@ -36,11 +36,16 @@ const ROUTES = {
 };
 
 let cleanup = null;
+let lastHash = null;
 
 function route() {
   const [name, ...rest] = (location.hash.replace(/^#\/?/, '') || 'home').split('/');
   const r = ROUTES[name] || ROUTES.home;
   const key = ROUTES[name] ? name : 'home';
+  // Leaving the page (back button, link): its dialogs go too. Synthetic hashchanges that only re-render the
+  // same page (overlay closed, sync) keep them.
+  if (location.hash !== lastHash) closeAllModals();
+  lastHash = location.hash;
   if (typeof cleanup === 'function') cleanup();
   cleanup = null;
   $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === r.tab));
@@ -65,14 +70,17 @@ function renderChips() {
   const s = getState();
   const st = liveStreak();
   const lv = levelInfo();
-  const todayXP = today().xp;
-  const pct = Math.min(100, Math.round((todayXP / s.settings.dailyGoal) * 100));
+  // Numbers only into the markup (state can come from a backup file or a sync).
+  const todayXP = Number(today().xp) || 0;
+  const goal = Number(s.settings.dailyGoal) || 30;
+  const count = Number(st.count) || 0;
+  const pct = Math.min(100, Math.round((todayXP / goal) * 100));
   $('#status-chips').innerHTML = `
     <a href="#/progress" class="chip streak ${st.doneToday ? 'lit' : ''} ${st.atRisk ? 'risk' : ''}" title="${st.doneToday ? 'Daily goal done!' : st.atRisk ? 'Practise today to keep your streak' : 'Start a streak today'}">
-      <span class="chip-icon">🔥</span><b>${st.count}</b>
+      <span class="chip-icon">🔥</span><b>${count}</b>
     </a>
-    <a href="#/progress" class="chip goal" title="Today: ${todayXP} / ${s.settings.dailyGoal} XP">
-      <span class="mini-ring" style="--p:${pct}"></span><b>${todayXP}</b><small>/${s.settings.dailyGoal}</small>
+    <a href="#/progress" class="chip goal" title="Today: ${todayXP} / ${goal} XP">
+      <span class="mini-ring" style="--p:${pct}"></span><b>${todayXP}</b><small>/${goal}</small>
     </a>
     <a href="#/progress" class="chip level" title="${esc(lv.title.en)}">
       <span class="chip-icon lv">Lv</span><b>${lv.level}</b>
@@ -96,10 +104,25 @@ on('freezeEarned', ({ freezes }) => toast(`<b>Streak freeze earned!</b><br>You h
 on('freezeUsed', ({ used }) => toast(`<b>Streak saved!</b><br>Used ${used} streak freeze${used > 1 ? 's' : ''}.`, { icon: '🧊', timeout: 5000 }));
 
 // ---------- theme ----------
+let lastTheme;
 function applyTheme() {
   const t = getState().settings.theme;
-  if (t === 'auto') document.documentElement.removeAttribute('data-theme');
-  else document.documentElement.setAttribute('data-theme', t);
+  if (t === lastTheme) return;
+  lastTheme = t;
+  const root = document.documentElement;
+  if (t === 'auto') root.removeAttribute('data-theme');
+  else root.setAttribute('data-theme', t);
+  // Status bar / toolbar colour follows the in-app theme, not just the OS scheme.
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => {
+    if (m.dataset.media === undefined) { m.dataset.media = m.getAttribute('media') || ''; m.dataset.color = m.getAttribute('content') || ''; }
+    if (t === 'auto') {
+      if (m.dataset.media) m.setAttribute('media', m.dataset.media);
+      m.setAttribute('content', m.dataset.color);
+    } else {
+      m.removeAttribute('media');
+      m.setAttribute('content', getComputedStyle(root).getPropertyValue('--bg').trim() || m.dataset.color);
+    }
+  });
 }
 
 // ---------- boot ----------
@@ -117,19 +140,29 @@ setInterval(renderChips, 60_000);
 // (skipped on localhost during development unless ?sw is in the URL)
 const isDev = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !location.search.includes('sw');
 if ('serviceWorker' in navigator && location.protocol !== 'file:' && !isDev) {
+  // First install: clients.claim() also fires controllerchange — that must not reload the page mid-task.
+  const hadController = !!navigator.serviceWorker.controller;
+  // Never offer / apply an update while a study session or a dialog is open (the reload would throw it away).
+  const busy = () => !$('#overlay').hidden || !!document.querySelector('.modal-backdrop');
   navigator.serviceWorker.register('sw.js').then(reg => {
     reg.addEventListener('updatefound', () => {
       const nw = reg.installing;
+      const offerUpdate = () => {
+        if (busy()) { setTimeout(offerUpdate, 5000); return; }
+        toast('A new version is ready. <u>Tap to update</u>', { icon: '✨', timeout: 0 });
+        $('#toasts').lastElementChild?.addEventListener('click', () => { if (!busy()) nw.postMessage('skipWaiting'); });
+      };
       nw?.addEventListener('statechange', () => {
-        if (nw.state === 'installed' && navigator.serviceWorker.controller) {
-          toast('A new version is ready. <u>Tap to update</u>', { icon: '✨', timeout: 0 });
-          $('#toasts').lastElementChild?.addEventListener('click', () => nw.postMessage('skipWaiting'));
-        }
+        if (nw.state === 'installed' && navigator.serviceWorker.controller) offerUpdate();
       });
     });
   }).catch(e => console.warn('SW registration failed', e));
   let reloaded = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded) { reloaded = true; location.reload(); } });
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloaded || busy()) return;
+    reloaded = true;
+    location.reload();
+  });
 }
 
 // ---------- install prompt (Android / desktop Chrome & Edge) ----------

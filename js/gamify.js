@@ -60,18 +60,27 @@ export function addXP(amount, reason = '') {
   const before = levelInfo(s.stats.xp).level;
   const k = dayKey();
   const day = (s.days[k] ||= { xp: 0, answered: 0, correct: 0 });
-  const goalBefore = day.xp >= s.settings.dailyGoal;
   day.xp += amount;
   s.stats.xp += amount;
 
-  if (!goalBefore && day.xp >= s.settings.dailyGoal) {
-    bumpStreak(k);
-    emit('goal', { streak: s.streak.current });
-  }
+  checkGoal();
   const after = levelInfo(s.stats.xp).level;
   if (after > before) emit('levelup', { level: after, title: rankTitle(after) });
   emit('xp', { amount, reason });
   save();
+}
+
+// Count today for the streak once today's XP reaches the goal. Decided from the streak itself (not from "XP before
+// vs after"), so it also works after the goal was lowered (settings, sync) or XP arrived through a sync merge.
+// Fires at most once per day (bumpStreak sets lastDay). Does not save — the caller does.
+export function checkGoal() {
+  const s = getState(), k = dayKey();
+  if ((s.days[k]?.xp || 0) >= s.settings.dailyGoal && s.streak.lastDay !== k) {
+    bumpStreak(k);
+    emit('goal', { streak: s.streak.current });
+    return true;
+  }
+  return false;
 }
 
 function bumpStreak(todayKey) {
@@ -186,7 +195,7 @@ export const ACHIEVEMENTS = [
   { id: 'level-25', icon: '👑', name: 'Level 25', desc: 'Reach level 25', test: s => levelInfo(s.stats.xp).level >= 25 },
   { id: 'night-owl', icon: '🦉', name: 'Night owl', desc: 'Practise after 11 pm', test: (s, ctx) => ctx?.sessionDone && new Date().getHours() >= 23 },
   { id: 'early-bird', icon: '🐦', name: 'Early bird', desc: 'Practise before 7 am', test: (s, ctx) => ctx?.sessionDone && new Date().getHours() < 7 },
-  { id: 'speedy', icon: '⚡', name: 'Lightning', desc: 'Average under 1.5 s per answer in a 20+ question session', test: (s, ctx) => ctx?.sessionDone && ctx.questions >= 20 && ctx.avgMs < 1500 },
+  { id: 'speedy', icon: '⚡', name: 'Lightning', desc: 'Average under 1.5 s per answer in a 20+ question session', test: (s, ctx) => ctx?.sessionDone && ctx.questions >= 20 && ctx.avgMs > 0 && ctx.avgMs < 1500 && (ctx.timed == null || ctx.timed >= 20) },
 ];
 
 // Feature modules add their own achievements at import time.

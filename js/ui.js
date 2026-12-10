@@ -35,6 +35,12 @@ export function toast(html, { icon = '', timeout = 3200, cls = '' } = {}) {
 }
 
 // ---------------- modal ----------------
+const openModals = new Set(); // close functions of the modals currently open
+// True while any modal is open (session key handlers ignore keys meant for the dialog).
+export function modalOpen() { return openModals.size > 0; }
+// Close every open modal (route changes, sessions closing). Pending confirmDialogs resolve to false.
+export function closeAllModals() { for (const c of [...openModals]) c(); }
+
 export function modal(html, { onClose } = {}) {
   const wrap = document.createElement('div');
   wrap.className = 'modal-backdrop';
@@ -50,9 +56,11 @@ export function modal(html, { onClose } = {}) {
   const close = () => {
     if (closed) return;
     closed = true;
+    openModals.delete(close);
     document.removeEventListener('keydown', onEsc, true);
     wrap.classList.remove('show'); setTimeout(() => wrap.remove(), 200); onClose?.();
   };
+  openModals.add(close);
   document.addEventListener('keydown', onEsc, true);
   wrap.addEventListener('click', e => { if (e.target === wrap || e.target.closest('[data-close]')) close(); });
   return { el: wrap.firstElementChild, close };
@@ -67,7 +75,14 @@ export function confirmDialog(message, { ok = 'OK', danger = false } = {}) {
         <button class="btn ghost" data-close>Cancel</button>
         <button class="btn ${danger ? 'danger' : 'primary'}" data-ok>${esc(ok)}</button>
       </div>`, { onClose: () => { if (!answered) resolve(false); } });
-    m.el.querySelector('[data-ok]').addEventListener('click', () => { answered = true; resolve(true); m.close(); });
+    const okBtn = m.el.querySelector('[data-ok]');
+    okBtn.addEventListener('click', () => { answered = true; resolve(true); m.close(); });
+    // Move focus into the dialog, so Enter answers it instead of re-pressing the button that opened it.
+    // Destructive dialogs focus Cancel.
+    requestAnimationFrame(() => {
+      if (!m.el.isConnected) return;
+      (danger ? m.el.querySelector('[data-close]') : okBtn)?.focus({ preventScroll: true });
+    });
   });
 }
 

@@ -43,6 +43,10 @@ Rules for sync-friendliness: records that can be edited on two devices carry `up
 
 Feature state shapes: `kanji = { learnedGroups: [], added: { [kanji]: ts }, written, lessons }`, `homework[id].xpGiven` (sync keeps it true once paid), `speed = { best: {mode: n}, history: {mode: [{score, at}]}, games, updatedAt }`, `quests` (see quests.js `mergeQuests`), `settings.changedAt/updatedAt` are written by sync.js (ignore them elsewhere).
 
+**Sync counters:** `state.sync.ctr[deviceId]` (owned by js/sync.js) holds per-device grow-only counters so XP, day XP and sessions earned on two devices add up after a merge (`mergeStates(a, b, { device })`). Other modules keep using `addXP`/`recordAnswer`; don't write `state.sync`.
+
+**Other shared helpers added in review:** `gamify.checkGoal()` (re-evaluate today's goal, e.g. after changing the daily goal), `ui.modalOpen()` / `closeAllModals()` (route changes close dialogs), `cards.addCard()` returns `null` for unknown/built-in deck ids. Homework records carry `doneChangedAt`; repo PDF records carry per-field edit times `at{field}`.
+
 **Session counters:** kana, kanji and vocab update `stats.sessions/perfectSessions` themselves; for every other kind `activity('session', …)` does it centrally in gamify.js.
 
 ### Activity events

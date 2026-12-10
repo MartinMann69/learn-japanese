@@ -1,5 +1,5 @@
 // Service worker: makes the app work offline and load instantly.
-const VERSION = 'hibi-v2';
+const VERSION = 'hibi-v3';
 const SHELL = [
   './',
   'index.html',
@@ -52,7 +52,8 @@ const SHELL = [
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)));
+  // cache:'reload' bypasses the HTTP cache so a fresh deploy never precaches stale module versions.
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))));
 });
 
 self.addEventListener('activate', e => {
@@ -95,7 +96,8 @@ self.addEventListener('fetch', e => {
   // App files: serve from cache instantly, refresh the cache in the background.
   e.respondWith(caches.open(VERSION).then(async c => {
     const hit = await c.match(req, { ignoreSearch: true });
-    const fresh = fetch(req).then(res => { if (res.ok) c.put(req, res.clone()); return res; }).catch(() => null);
+    // Revalidate with the server so the background refresh cannot re-store an HTTP-cached old copy.
+    const fresh = fetch(req.mode === 'navigate' ? req : new Request(req, { cache: 'no-cache' })).then(res => { if (res.ok) c.put(req, res.clone()); return res; }).catch(() => null);
     if (hit) { e.waitUntil(fresh); return hit; }
     const res = await fresh;
     return res || (req.mode === 'navigate' ? c.match('index.html') : Response.error());

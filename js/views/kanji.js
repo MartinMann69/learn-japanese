@@ -1051,7 +1051,7 @@ function runSession({ kind, items, intro = [], group = null }) {
       addXP(bonus, 'session');
     }
     const avgMs = run.times.length ? Math.round(run.times.reduce((a, b) => a + b, 0) / run.times.length) : 0;
-    checkAchievements({ sessionDone: true, questions: run.asked, avgMs });
+    checkAchievements({ sessionDone: true, questions: run.asked, avgMs, timed: run.times.length });
     sess.setXP(run.xp);
     sess.setProgress(1);
     sess.setCombo(0);

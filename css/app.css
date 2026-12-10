@@ -16,6 +16,8 @@
   --success-soft: #dff1e5;
   --danger: #c9372c;
   --danger-soft: #fbe1de;
+  --success-ink: #fff;  /* text on filled success / danger buttons */
+  --danger-ink: #fff;
   --gold: #e0a22a;
   --gold-soft: #fbefd3;
   --m0: #ffffff; --m1: #f5ead3; --m2: #f2d892; --m3: #d5e6a6; --m4: #a5d49d; --m5: #63b67d; --m6: #2f8f5b;
@@ -36,7 +38,7 @@
   :root:not([data-theme="light"]) {
     --bg: #15151a; --surface: #1e1e25; --surface-2: #282830; --ink: #f2eee7; --muted: #a39e96; --line: #33333c;
     --accent: #ef6a50; --accent-2: #ff8a70; --accent-ink: #1a0d09; --accent-soft: #3b231e;
-    --indigo: #8fb0e3; --indigo-soft: #232d3f; --success: #5cc48a; --success-soft: #1c3527; --danger: #f07065; --danger-soft: #3d1f1d;
+    --indigo: #8fb0e3; --indigo-soft: #232d3f; --success: #5cc48a; --success-soft: #1c3527; --danger: #f07065; --danger-soft: #3d1f1d; --success-ink: #0d1f15; --danger-ink: #2a0d0a;
     --gold: #f2c25a; --gold-soft: #3a3020;
     --m0: #1e1e25; --m1: #3a3324; --m2: #5a4a1f; --m3: #3f5228; --m4: #2f6237; --m5: #2c7d4a; --m6: #36a464;
     --h0: #26262e; --h1: #4a2a24; --h2: #7a3a2d; --h3: #b14f39; --h4: #ef6a50;
@@ -47,7 +49,7 @@
 :root[data-theme="dark"] {
   --bg: #15151a; --surface: #1e1e25; --surface-2: #282830; --ink: #f2eee7; --muted: #a39e96; --line: #33333c;
   --accent: #ef6a50; --accent-2: #ff8a70; --accent-ink: #1a0d09; --accent-soft: #3b231e;
-  --indigo: #8fb0e3; --indigo-soft: #232d3f; --success: #5cc48a; --success-soft: #1c3527; --danger: #f07065; --danger-soft: #3d1f1d;
+  --indigo: #8fb0e3; --indigo-soft: #232d3f; --success: #5cc48a; --success-soft: #1c3527; --danger: #f07065; --danger-soft: #3d1f1d; --success-ink: #0d1f15; --danger-ink: #2a0d0a;
   --gold: #f2c25a; --gold-soft: #3a3020;
   --m0: #1e1e25; --m1: #3a3324; --m2: #5a4a1f; --m3: #3f5228; --m4: #2f6237; --m5: #2c7d4a; --m6: #36a464;
   --h0: #26262e; --h1: #4a2a24; --h2: #7a3a2d; --h3: #b14f39; --h4: #ef6a50;
@@ -85,6 +87,7 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: .9em; backgrou
   position: sticky; top: 0; z-index: 10;
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: calc(env(safe-area-inset-top, 0px) + 12px) 0 12px;
+  min-height: calc(env(safe-area-inset-top, 0px) + 64px); /* = .viewer-bar's sticky offset (also when the gear is hidden) */
   background: color-mix(in srgb, var(--bg) 88%, transparent);
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
 }
@@ -179,8 +182,8 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: .9em; backgrou
 .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; box-shadow: 0 3px 0 var(--accent-2); }
 .btn.primary:active:not(:disabled) { box-shadow: 0 1px 0 var(--accent-2); transform: translateY(2px); }
 .btn.secondary { background: var(--indigo-soft); color: var(--indigo); border-color: transparent; }
-.btn.success { background: var(--success); color: #fff; border-color: transparent; }
-.btn.danger { background: var(--danger); color: #fff; border-color: transparent; }
+.btn.success { background: var(--success); color: var(--success-ink); border-color: transparent; }
+.btn.danger { background: var(--danger); color: var(--danger-ink); border-color: transparent; }
 .btn.ghost { background: transparent; }
 .btn.danger.ghost { background: transparent; color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
 .btn.big { padding: 14px 22px; font-size: 1.05rem; border-radius: 14px; }
@@ -217,12 +220,14 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: .9em; backgrou
 .toggle.small input::after { width: 16px; height: 16px; }
 .toggle.small input:checked::after { transform: translateX(14px); }
 .row-setting { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0 10px; }
-select, .form input, .form textarea, .search {
+select, .form input:not([type=checkbox]):not([type=radio]), .form textarea, .search {
   border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 9px 12px; width: auto;
 }
 .form { display: flex; flex-direction: column; gap: 12px; }
 .form label:not(.toggle) { display: flex; flex-direction: column; gap: 4px; font-weight: 700; font-size: .9rem; }
-.form input, .form textarea { width: 100%; font-weight: 400; font-size: 1rem; }
+.form input:not([type=checkbox]):not([type=radio]), .form textarea { width: 100%; font-weight: 400; font-size: 1rem; }
+/* iOS zooms into any field under 16px on focus */
+select, input, textarea { font-size: max(1rem, 16px); }
 
 /* ---- action cards ---- */
 .cards-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
@@ -535,6 +540,10 @@ select, .form input, .form textarea, .search {
 .toast.gold { background: var(--gold-soft); border-color: color-mix(in srgb, var(--gold) 45%, transparent); }
 .toast-icon { font-size: 1.6rem; line-height: 1; font-family: var(--font-kana); }
 .toast-body { font-size: .92rem; line-height: 1.35; }
+/* During a study session: only the newest toast, compact, and taps go through to ✕ / the HUD underneath. */
+body.no-scroll #toasts > .toast:not(:last-child) { display: none; }
+body.no-scroll .toast { pointer-events: none; padding: 8px 12px; }
+body.no-scroll .toast-icon { font-size: 1.2rem; }
 
 .confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 90; }
 

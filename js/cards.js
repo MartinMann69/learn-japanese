@@ -22,6 +22,11 @@ const BUILTIN = BUILTIN_DECKS.map(d => ({
   id: 'b.' + d.id, name: d.name, jp: d.jp || '', level: d.level || '', source: 'builtin', builtin: true, cards: builtinCards(d),
 }));
 
+// Own-property lookups only: ids come from the URL (#/vocab/deck/__proto__ must not resolve to Object.prototype).
+const own = (map, id) => (map && Object.prototype.hasOwnProperty.call(map, id) ? map[id] : null);
+const ownDeck = id => own(getState().decks, id);
+const ownCard = id => own(getState().cards, id);
+
 // ---------- decks ----------
 export function listDecks() {
   const user = Object.values(getState().decks).sort((a, b) => (a.created || 0) - (b.created || 0));
@@ -30,7 +35,7 @@ export function listDecks() {
 export function getDeck(id) {
   const b = BUILTIN.find(d => d.id === id);
   if (b) { const { cards, ...d } = b; return { ...d, count: cards.length }; }
-  const d = getState().decks[id];
+  const d = ownDeck(id);
   return d ? { ...d, count: getCards(id).length } : null;
 }
 export function createDeck(name, extra = {}) {
@@ -46,15 +51,15 @@ export function deckForPdf(pdfId, pdfName) {
   return found || createDeck(pdfName || 'PDF cards', { source: 'pdf', pdfId });
 }
 export function renameDeck(id, name) {
-  const d = getState().decks[id];
+  const d = ownDeck(id);
   if (!d) return;
   d.name = name.trim() || d.name; d.updatedAt = Date.now();
   save();
 }
 export async function deleteDeck(id) {
-  const s = getState();
-  if (!s.decks[id]) return;
+  if (!ownDeck(id)) return;
   for (const c of getCards(id)) await deleteCard(c.id, { silent: true });
+  const s = getState(); // re-read: a sync replaceState may have swapped the state object during the awaits
   delete s.decks[id];
   s.deleted[id] = Date.now();
   save();
@@ -71,33 +76,33 @@ export function allCards() {
 }
 export function getCard(id) {
   for (const d of BUILTIN) { const c = d.cards.find(x => x.id === id); if (c) return c; }
-  const c = getState().cards[id];
+  const c = ownCard(id);
   return c ? normal(c) : null;
 }
 function normal(c) {
   return { id: c.id, deck: c.deck, front: c.front || '', reading: c.reading || '', romaji: c.romaji || '', back: c.back || '', notes: c.notes || '', imageId: c.imageId || null, builtin: false, created: c.created, updatedAt: c.updatedAt };
 }
 export function addCard(deckId, fields) {
+  if (!ownDeck(deckId)) return null; // only user decks hold user cards (built-in or unknown ids would hide them)
   const now = Date.now();
   const card = { id: uid('c'), deck: deckId, front: '', reading: '', romaji: '', back: '', notes: '', imageId: null, ...fields, created: now, updatedAt: now };
   getState().cards[card.id] = card;
-  const d = getState().decks[deckId];
-  if (d) d.updatedAt = now;
+  ownDeck(deckId).updatedAt = now;
   save();
   return normal(card);
 }
 export function updateCard(id, patch) {
-  const c = getState().cards[id];
+  const c = ownCard(id);
   if (!c) return null;
   Object.assign(c, patch, { updatedAt: Date.now() });
   save();
   return normal(c);
 }
 export async function deleteCard(id, { silent = false } = {}) {
-  const s = getState();
-  const c = s.cards[id];
+  const c = ownCard(id);
   if (!c) return;
   if (c.imageId) { try { await db.deleteImage(c.imageId); } catch {} }
+  const s = getState(); // re-read after the await (see deleteDeck)
   delete s.cards[id];
   delete s.srs[srsKey(id)];
   s.deleted[id] = Date.now();

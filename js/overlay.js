@@ -7,11 +7,14 @@
 //   s.setKeys(e => {...});         // keyboard handler for the current question (null to clear)
 //   s.showResults({...});          // standard results screen
 //   s.close();                     // closes (same as ✕ / back button)
-import { $, esc, confirmDialog, confetti, sfx } from './ui.js';
+import { $, esc, confirmDialog, confetti, sfx, modalOpen, closeAllModals } from './ui.js';
 
 let current = null;
 
 export function openSession({ confirmClose = () => false, onClose = null, closeText = 'Stop this session? Everything you answered so far is already saved.' } = {}) {
+  // Opened from inside another session (e.g. kanji "Next lesson"): take over its history entry instead of pushing
+  // a second one, or every chained session leaves a dead Back press behind.
+  const reuse = !!current && history.state?.overlay === true;
   if (current) current._teardown(true);
   const ov = $('#overlay');
   ov.hidden = false;
@@ -26,11 +29,16 @@ export function openSession({ confirmClose = () => false, onClose = null, closeT
       <div class="p-stage"></div>
     </div>`;
   document.body.classList.add('no-scroll');
-  history.pushState({ overlay: true }, '');
+  if (reuse) history.replaceState({ overlay: true }, '');
+  else history.pushState({ overlay: true }, '');
+  // Keys must not reach the page underneath (e.g. Enter re-clicking the Start button that opened this session).
+  document.activeElement?.blur?.();
 
   let keyHandler = null;
   const onKey = e => {
-    if (e.key === 'Escape' && !document.querySelector('.modal-backdrop')) { e.preventDefault(); requestClose(); return; }
+    // While a dialog is open (e.g. "Stop this session?") keys belong to it, not to the question behind it.
+    if (modalOpen()) return;
+    if (e.key === 'Escape') { e.preventDefault(); requestClose(); return; }
     keyHandler?.(e);
   };
   document.addEventListener('keydown', onKey);
@@ -66,9 +74,15 @@ export function openSession({ confirmClose = () => false, onClose = null, closeT
         </div>`;
       api.stage.querySelectorAll('[data-i]').forEach(b => b.addEventListener('click', () => review[+b.dataset.i].onClick?.()));
       api.stage.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => acts[+b.dataset.a].onClick?.()));
-      keyHandler = e => { if (e.key === 'Enter') acts[acts.length - 1].onClick?.(); };
+      // Enter = last action, unless a button / field has focus (then Enter activates that one natively).
+      keyHandler = e => {
+        if (e.key !== 'Enter' || e.target?.closest?.('button, a, input, textarea, select')) return;
+        e.preventDefault();
+        acts[acts.length - 1].onClick?.();
+      };
     },
     _teardown(silent = false) {
+      closeAllModals(); // dialogs opened from the session (confirm, quick info) go with it
       document.removeEventListener('keydown', onKey);
       window.removeEventListener('popstate', onPop);
       ov.hidden = true;

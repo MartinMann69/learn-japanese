@@ -1,5 +1,6 @@
 // Settings: goals, sound, theme, backup/restore (move progress between devices), install.
-import { getState, update, exportJSON, importJSON, resetAll, dayKey } from '../store.js';
+import { getState, update, save, exportJSON, importJSON, resetAll, dayKey } from '../store.js';
+import { checkGoal } from '../gamify.js';
 import { $, toast, confirmDialog, canSpeak, speak, esc } from '../ui.js';
 
 export function render(root) {
@@ -75,7 +76,11 @@ export function render(root) {
   root.addEventListener('click', async e => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.goal) { update(st => { st.settings.dailyGoal = +b.dataset.goal; }); return draw(); }
+    if (b.dataset.goal) {
+      update(st => { st.settings.dailyGoal = +b.dataset.goal; });
+      if (checkGoal()) save(); // a lowered goal that today's XP already meets counts for the streak right away
+      return draw();
+    }
     if (b.dataset.themeSet) { update(st => { st.settings.theme = b.dataset.themeSet; }); return draw(); }
     if (b.classList.contains('test-voice')) speak('こんにちは。ひらがな、カタカナ。');
     if (b.classList.contains('export')) {
