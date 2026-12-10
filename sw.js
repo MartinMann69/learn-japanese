@@ -1,5 +1,5 @@
 // Service worker: makes the app work offline and load instantly.
-const VERSION = 'hibi-v3';
+const VERSION = 'hibi-v4';
 const SHELL = [
   './',
   'index.html',
@@ -45,6 +45,11 @@ const SHELL = [
   'css/features/garden.css',
   'css/features/sync.css',
   'css/features/strokes.css',
+  'css/features/kanaguide.css',
+  'js/kanaguide.js',
+  'js/kanawords.js',
+  'js/data/kana-extras-h.js',
+  'js/data/kana-extras-k.js',
   'css/features/pdfcards.css',
   'icons/icon.svg',
   'icons/icon-192.png',

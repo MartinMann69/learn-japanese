@@ -16,6 +16,8 @@ Plain HTML/CSS/JS (ES modules), **no build step, no npm packages**. Served as st
 | `js/lessons.js` | `learnedRows(script)` → row ids the user has been taught, `nextLesson`, `startLesson`, `startReview` |
 | `js/views/practice.js` | Kana practice engine (`startPractice`, `MODES`) |
 | `js/strokes.js` | KanjiVG stroke data, animator, handwriting scoring (see below; also exports `scoreStrokes`, `preloadStrokes`, `userDrawingSVG`, `KANJIVG_CREDIT`) |
+| `js/kanaguide.js` | Kana workbook page (`renderKanaPage`, `openKanaPage`), tracing worksheet (`openTracing`), guide cards (`openGuideCard`), lesson intro snippet (`introHTML`/`wireIntro`); content in `js/data/kana-extras-h.js` / `-k.js` |
+| `js/kanawords.js` | Words reading practice (`startWordReading`, `wordsAvailable`, `wordPool`) |
 | `js/sync.js` | Gist sync; pure `mergeStates(a, b)`, `isSyncConnected()`, `syncNow()` |
 
 ### Routing
@@ -63,6 +65,8 @@ Every learning feature reports what happens via `activity(type, data)` from gami
 | `speed-score` | `{ score, mode }` |
 | `kanji-written` | `{ score }` |
 | `speak` | `{ correct }` |
+
+Kana tracing reports `answer { kind: 'kana', mode: 'write' }`; the Words reading mode reports `answer { kind: 'kana', mode: 'words' }` and `session { kind: 'reading-words' }`.
 
 XP guidelines (keep the economy balanced; daily goals are 10/30/60/100 XP): **1 XP per correct answer** (+1 when combo ≥ 10), writing/speaking 2 XP, session complete +5, perfect +5, homework done +10, PDF study +10, quest reward 5–15. Use `addXP()`; it handles streaks, levels and toasts.
 

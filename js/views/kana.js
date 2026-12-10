@@ -5,7 +5,14 @@ import { srsFor, MASTERY_LABELS, masteryPercent, dueChars } from '../gamify.js';
 import { startPractice, MODES } from './practice.js';
 import { nextLesson, startLesson, startReview, rowPreview } from '../lessons.js';
 import { $, $$, esc, speak, canSpeak, modal } from '../ui.js';
-import { createStrokeAnimator, KANJIVG_URL } from '../strokes.js';
+import { openKanaPage, openGuideCard } from '../kanaguide.js';
+import { startWordReading, wordsAvailable } from '../kanawords.js';
+
+// Short explainer cards shown once before the first lesson that needs them.
+const GUIDE_BEFORE = { h: { g: 'dakuten', ky: 'combo' }, k: { a: 'katakana', g: 'dakuten', ky: 'combo' } };
+const guideKey = (kind, script) => `hibi-guide-seen-${kind}-${script}`;
+function guideSeen(kind, script) { try { return localStorage.getItem(guideKey(kind, script)) === '1'; } catch { return true; } }
+function markGuideSeen(kind, script) { try { localStorage.setItem(guideKey(kind, script), '1'); } catch {} }
 
 const UI_KEY = 'lj-kana-ui';
 function loadUI() {
@@ -22,6 +29,7 @@ export function render(root) {
     const sel = new Set(ui.rows[script] || []);
     const lesson = nextLesson(script);
     const due = dueChars(script).length;
+    const words = wordsAvailable(script);
     const showRomaji = getState().settings.showRomajiOnChart;
 
     root.innerHTML = `
@@ -44,6 +52,16 @@ export function render(root) {
           <span class="ac-icon">🔁</span>
           <span class="ac-body"><b>Review</b><small>${due ? `${due} character${due > 1 ? 's' : ''} due` : 'Nothing due right now'}</small></span>
         </button>
+        <button class="action-card words" data-act="words" ${words >= 6 ? '' : 'disabled'}>
+          <span class="ac-icon">📖</span>
+          <span class="ac-body"><b>Read words</b><small>${words >= 6 ? `${words} words you can read` : 'Learn a few more rows first'}</small></span>
+        </button>
+        <div class="kana-guides">
+          <span class="muted small">Guides:</span>
+          <button class="pill" data-guide="dakuten" lang="ja">゛゜ <span lang="en">Dakuten</span></button>
+          <button class="pill" data-guide="combo" lang="ja">ゃゅょ <span lang="en">Combos</span></button>
+          ${script === 'k' ? '<button class="pill" data-guide="katakana" lang="ja">ア <span lang="en">About katakana</span></button>' : ''}
+        </div>
       </div>
 
       <div class="quick-select">
@@ -133,7 +151,26 @@ export function render(root) {
       if (!chars.length) return;
       return startPractice({ script, chars, mode: ui.mode, title: MODES[ui.mode].name });
     }
-    if (t.dataset.act === 'lesson') return startLesson(script);
+    if (t.dataset.guide) return openGuideCard(t.dataset.guide, script);
+    if (t.dataset.act === 'words') return startWordReading(script);
+    if (t.dataset.act === 'lesson') {
+      const lesson = nextLesson(script);
+      const kind = lesson && GUIDE_BEFORE[script]?.[lesson.row];
+      if (kind && !guideSeen(kind, script)) {
+        // First lesson of a new kind: show the explainer, start the lesson when it is closed.
+        markGuideSeen(kind, script);
+        const m = openGuideCard(kind, script);
+        const backdrop = m?.el?.closest('.modal-backdrop');
+        if (backdrop) {
+          const obs = new MutationObserver(() => {
+            if (!backdrop.isConnected) { obs.disconnect(); if (location.hash.startsWith('#/kana')) startLesson(script); }
+          });
+          obs.observe(document.body, { childList: true });
+          return;
+        }
+      }
+      return startLesson(script);
+    }
     if (t.dataset.act === 'review') return startReview(script);
   });
 
@@ -142,50 +179,19 @@ export function render(root) {
 
 function showCell(id) {
   const c = CHARS[id[0]].find(x => x.id === id);
+  if (!c) return;
   const r = srsFor(id);
   const acc = r.seen ? Math.round((r.correct / r.seen) * 100) : null;
-  const other = CHARS[c.script === 'h' ? 'k' : 'h'].find(x => x.romaji === c.romaji && x.row === c.row);
-  speak(c.char);
-  let anim = null, closed = false;
-  const m = modal(`
-    <div class="cell-detail">
-      <button class="kana-huge" lang="ja" aria-label="Play sound">${c.char}</button>
-      <div class="cd-romaji">${esc(c.accept.join(' / '))}</div>
-      ${other ? `<div class="muted">${c.script === 'h' ? 'Katakana' : 'Hiragana'}: <span lang="ja" class="cd-other">${other.char}</span></div>` : ''}
-      <div class="stroke-cell loading" aria-live="polite">
-        <div class="stroke-cell-box ${[...c.char].length > 1 ? 'wide' : ''}"></div>
-        <div class="stroke-cell-bar">
-          <span class="muted small stroke-cell-count">Stroke order…</span>
-          <button class="btn ghost small stroke-cell-replay" hidden aria-label="Replay stroke order">↻ Replay</button>
-        </div>
-        <p class="stroke-credit">Stroke data: <a href="${KANJIVG_URL}" target="_blank" rel="noopener">KanjiVG</a></p>
-      </div>
-      <div class="cd-stats">
-        <div><b>${MASTERY_LABELS[r.box]}</b><span>mastery</span></div>
-        <div><b>${r.seen}</b><span>seen</span></div>
-        <div><b>${acc === null ? '–' : acc + '%'}</b><span>accuracy</span></div>
-        <div><b>${r.avgMs ? (r.avgMs / 1000).toFixed(1) + 's' : '–'}</b><span>avg time</span></div>
-      </div>
-      <div class="modal-actions">
-        <button class="btn ghost" data-close>Close</button>
-        <button class="btn primary" data-write>Practise writing</button>
-      </div>
-    </div>`, { onClose: () => { closed = true; anim?.destroy(); } });
-  m.el.querySelector('.kana-huge').addEventListener('click', () => speak(c.char));
-  // Animated stroke order (KanjiVG); the block disappears if the data can't be loaded (e.g. first visit offline).
-  const strokeCell = m.el.querySelector('.stroke-cell');
-  createStrokeAnimator(strokeCell.querySelector('.stroke-cell-box'), c.char, { showNumbers: true }).then(a => {
-    if (closed || !strokeCell.isConnected) { a?.destroy(); return; }
-    if (!a) { strokeCell.hidden = true; return; }
-    anim = a;
-    strokeCell.classList.remove('loading');
-    strokeCell.querySelector('.stroke-cell-count').textContent = `${a.count} stroke${a.count === 1 ? '' : 's'}`;
-    const replay = strokeCell.querySelector('.stroke-cell-replay');
-    replay.hidden = false;
-    replay.addEventListener('click', () => a.play());
-    setTimeout(() => { if (!closed) a.play(); }, 300);
-  });
-  m.el.querySelector('[data-write]').addEventListener('click', () => {
+  // The workbook-style page (pronunciation, memory hint, example words, stroke order, tracing) + this kana's stats.
+  const m = openKanaPage(c.char, { extraHTML: `
+    <div class="cd-stats">
+      <div><b>${MASTERY_LABELS[r.box]}</b><span>mastery</span></div>
+      <div><b>${r.seen}</b><span>seen</span></div>
+      <div><b>${acc === null ? '–' : acc + '%'}</b><span>accuracy</span></div>
+      <div><b>${r.avgMs ? (r.avgMs / 1000).toFixed(1) + 's' : '–'}</b><span>avg time</span></div>
+    </div>
+    <button class="btn secondary" data-write>Practise writing this row</button>` });
+  m?.el?.querySelector('[data-write]')?.addEventListener('click', () => {
     m.close();
     const rowChars = CHARS[c.script].filter(x => x.row === c.row);
     startPractice({ script: c.script, chars: [c, ...rowChars.filter(x => x.id !== c.id)], mode: 'write', length: 5, title: 'Write' });

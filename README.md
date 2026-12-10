@@ -8,30 +8,21 @@ A small web app for learning Japanese that runs on **PC and phone**. You can ins
 
 | Tab | What it does |
 | --- | --- |
-| **Home** | Daily goal ring, streak 🔥, level, "continue learning", review, quick 10, kana of the day, proverb of the day, this week's chart |
-| **Kana** | Hiragana & katakana chart (basic, dakuten, combinations). Each cell is coloured by how well you know it. Select rows and practise in 6 modes |
-| **Materials** | Add PDFs from your teacher and read them in the app (PDF.js viewer, remembers your page, notes, tags, "studied today" for XP) |
-| **Progress** | Level & rank, stats, activity heatmap, mastery per group, tricky characters, achievements |
-| **Settings** | Daily goal, session length, sound/voice, theme, install help, backup/restore progress |
+| **Home** | Daily goal ring, streak 🔥, level, daily quests, bonsai, homework due, kana & proverb of the day |
+| **Kana** | Hiragana & katakana chart coloured by mastery. Tap a kana for its workbook page: how to pronounce, a memory hint with picture, example words with pictures, look-alikes, stroke order and a tracing sheet. Guided lessons, reviews, 6 practice modes and **Read words** |
+| **Study** | Vocabulary flashcards (17 built-in decks + your own, paste a teacher's list), JLPT N5 kanji with stroke order, reading sentences with furigana, pronunciation practice with the mic, 60-second speed challenge, daily quests |
+| **Materials** | Your teacher's PDFs (viewer, notes, "studied today" XP). Select text or ✂ snip a part of a page to make flashcards. Homework tracker with due dates and calendar export |
+| **Progress** | Bonsai garden, level & rank, stats, activity heatmap, mastery, tricky characters, achievements |
+| **Settings** (⚙ on phones) | Daily goal, sound/voice, theme, install help, **sync between devices** (private GitHub gist), backup/restore |
 
-### Practice modes
-- **Recognise** — see あ, pick "a"
-- **Recall** — see "a", pick あ
-- **Type** — type the romaji (accepts alternatives like *si/shi*, *tu/tsu*)
-- **Listen** — hear it (Japanese text-to-speech), pick the kana
-- **Write** — draw it from memory on a grid, then compare and grade yourself (optional trace guide)
-- **Mixed** — a bit of everything
-
-**Learn path:** guided lessons introduce one row at a time (あ row → か row → …), show each new character, then quiz you while mixing in what you already know.
-
-**Spaced repetition:** every character has a mastery level (New → Mastered). Characters come back for **Review** right when you're about to forget them. Wrong answers come back again a few questions later in the same session.
+### Practice modes (kana)
+Recognise (あ→a), Recall (a→あ), Type, Listen, Write (handwriting is checked automatically against the real stroke order), Mixed, plus **Read words** (real words made only of the kana you know).
 
 ### Motivation 🎯
-- XP for every answer, combo bonus, session & perfect-session bonus
-- Daily XP goal with streak; **streak freezes** (earn one every 7 days) save your streak if you miss a day
-- Levels with Japanese ranks (入門 Newcomer → 先生 Sensei)
-- 29 achievements, confetti, sounds, haptics
-- Activity heatmap and weekly chart
+XP, combos, levels with Japanese ranks, daily goal + streak with streak freezes, daily quests with a bonus chest, a weekly challenge, a bonsai that grows with your goal days (and wilts if you skip), 60+ achievements, speed-challenge high scores.
+
+### Credits
+Stroke order data: [KanjiVG](https://kanjivg.tagaini.net/) by Ulrich Apel (CC BY-SA 3.0). Kana memory hints and example words are original to this app.
 
 ## Turn on GitHub Pages (one time)
 
@@ -53,7 +44,7 @@ Every push to `main` updates the app. Installed apps pick up the update automati
   ⚠️ This repo is **public**, so anything in `materials/` is public too. Check with your teacher first.
 
 ## Progress between devices
-Progress is stored in each browser. Use **Settings → Download backup** on one device and **Load backup** on the other.
+Turn on **Settings → Sync between devices** on each device (one-time GitHub token, steps are explained in the app). Without sync you can use **Download backup** / **Load backup**. PDFs and snip pictures stay on the device they were added on.
 
 ## Run locally
 No build step, it's plain HTML/CSS/JavaScript:

@@ -452,6 +452,9 @@ select, input, textarea { font-size: max(1rem, 16px); }
 .weak-list { justify-content: flex-start; }
 .results-actions { display: flex; flex-direction: column; gap: 10px; }
 
+.kana-guides { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.action-card.words .ac-icon { background: var(--success-soft); }
+
 /* ============ study hub ============ */
 .study-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
 .study-card { text-decoration: none; }

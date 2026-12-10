@@ -4,6 +4,7 @@ import { CHARS } from '../data/kana.js';
 import { recordAnswer, addXP, checkAchievements, srsFor, activity, registerAchievements } from '../gamify.js';
 import { scoreDrawing, createStrokeAnimator, preloadStrokes, userDrawingSVG, KANJIVG_URL } from '../strokes.js';
 import { $, esc, shuffle, sfx, buzz, speak, canSpeak, confirmDialog, modalOpen, closeAllModals } from '../ui.js';
+import { introHTML, wireIntro } from '../kanaguide.js';
 
 export const MODES = {
   mc:      { name: 'Recognise', icon: 'あ→a', desc: 'See the kana, pick the reading' },
@@ -133,11 +134,13 @@ function renderIntro(i) {
         <span class="intro-romaji">${esc(c.romaji)}</span>
         <span class="speak-hint">🔊 tap to hear</span>
       </button>
+      ${introHTML(c.char)}
       ${c.accept.length > 1 ? `<p class="muted small">Also typed as: ${c.accept.slice(1).map(esc).join(', ')}</p>` : ''}
       <div class="intro-dots">${s.intro.map((_, j) => `<i class="${j === i ? 'on' : j < i ? 'done' : ''}"></i>`).join('')}</div>
       <button class="btn primary big intro-next">${i + 1 < s.intro.length ? 'Next' : 'Start quiz'}</button>
     </div>`;
   $('.intro-card').addEventListener('click', () => speak(c.char));
+  wireIntro($('.intro'));
   $('.intro-next').addEventListener('click', next);
   if (getState().settings.autoSpeak) setTimeout(() => speak(c.char), 250);
 }
