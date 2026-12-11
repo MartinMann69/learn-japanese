@@ -4,7 +4,7 @@ import { GROUPS, SCRIPTS, rowsFor, charsForRows, CHARS } from '../data/kana.js';
 import { srsFor, MASTERY_LABELS, masteryPercent, dueChars } from '../gamify.js';
 import { startPractice, MODES } from './practice.js';
 import { nextLesson, startLesson, startReview, rowPreview } from '../lessons.js';
-import { $, $$, esc, speak, canSpeak, modal } from '../ui.js';
+import { $, $$, esc, speak, canSpeak, listeningOn, modal } from '../ui.js';
 import { openKanaPage, openGuideCard } from '../kanaguide.js';
 import { startWordReading, wordsAvailable } from '../kanawords.js';
 
@@ -101,7 +101,7 @@ export function render(root) {
         <div class="launcher-inner">
           <div class="mode-picker">
             ${Object.entries(MODES).map(([id, m]) => `
-              <button class="mode ${ui.mode === id ? 'on' : ''}" data-mode="${id}" ${id === 'listen' && !canSpeak() ? 'disabled title="No Japanese voice found on this device"' : ''}>
+              <button class="mode ${ui.mode === id ? 'on' : ''}" data-mode="${id}" ${id === 'listen' && !listeningOn() ? `disabled title="${canSpeak() ? 'Listening is turned off in Settings' : 'No Japanese voice found on this device'}"` : ''}>
                 <span class="mode-icon">${m.icon}</span><span class="mode-name">${m.name}</span>
               </button>`).join('')}
           </div>
@@ -149,7 +149,8 @@ export function render(root) {
     if (t.classList.contains('start')) {
       const chars = charsForRows(script, ui.rows[script] || []);
       if (!chars.length) return;
-      return startPractice({ script, chars, mode: ui.mode, title: MODES[ui.mode].name });
+      const mode = ui.mode === 'listen' && !listeningOn() ? 'mc' : ui.mode;
+      return startPractice({ script, chars, mode, title: MODES[mode].name });
     }
     if (t.dataset.guide) return openGuideCard(t.dataset.guide, script);
     if (t.dataset.act === 'words') return startWordReading(script);

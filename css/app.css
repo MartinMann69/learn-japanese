@@ -383,6 +383,7 @@ select, input, textarea { font-size: max(1rem, 16px); }
 .q-reveal [lang="ja"] { font-size: 1.4rem; }
 .listen-btn { font-size: 4rem; width: 130px; height: 130px; border-radius: 50%; border: 0; background: var(--indigo-soft); }
 .listen-btn:active { transform: scale(.95); }
+.cant-listen { align-self: center; }
 .choices { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .choice {
   position: relative; border: 2px solid var(--line); border-bottom-width: 4px; background: var(--surface); border-radius: 16px;

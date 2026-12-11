@@ -161,6 +161,8 @@ if ('speechSynthesis' in window) {
   speechSynthesis.addEventListener?.('voiceschanged', pickVoice);
 }
 export function canSpeak() { return 'speechSynthesis' in window && !!jaVoice; }
+// Listening questions are possible: a Japanese voice exists and the learner hasn't turned listening off.
+export function listeningOn() { return canSpeak() && !getState().settings.noListening; }
 export function speak(text, rate = 0.8) {
   if (!('speechSynthesis' in window)) return;
   if (!jaVoice) pickVoice();

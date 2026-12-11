@@ -1,5 +1,5 @@
 // Service worker: makes the app work offline and load instantly.
-const VERSION = 'hibi-v4';
+const VERSION = 'hibi-v5';
 const SHELL = [
   './',
   'index.html',

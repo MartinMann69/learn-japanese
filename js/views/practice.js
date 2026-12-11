@@ -3,7 +3,8 @@ import { getState, save } from '../store.js';
 import { CHARS } from '../data/kana.js';
 import { recordAnswer, addXP, checkAchievements, srsFor, activity, registerAchievements } from '../gamify.js';
 import { scoreDrawing, createStrokeAnimator, preloadStrokes, userDrawingSVG, KANJIVG_URL } from '../strokes.js';
-import { $, esc, shuffle, sfx, buzz, speak, canSpeak, confirmDialog, modalOpen, closeAllModals } from '../ui.js';
+import { $, esc, shuffle, sfx, buzz, speak, canSpeak, listeningOn, confirmDialog, modal, modalOpen, closeAllModals } from '../ui.js';
+import { update } from '../store.js';
 import { introHTML, wireIntro } from '../kanaguide.js';
 
 export const MODES = {
@@ -46,7 +47,7 @@ export function startPractice(opts, reuseOverlay = false) {
     startedAt: Date.now(),
     finished: false,
   };
-  if (session.mode === 'listen' && !canSpeak()) session.mode = 'mc';
+  if (session.mode === 'listen' && !listeningOn()) session.mode = 'mc';
   active = session;
   openOverlay(!reuseOverlay);
   if (session.intro.length) renderIntro(0);
@@ -197,7 +198,7 @@ function nextQuestion() {
   let mode = s.mode;
   if (mode === 'mix' || mode === 'learn') {
     const opts = mode === 'learn' ? ['mc', 'mc', 'reverse'] : ['mc', 'mc', 'reverse', 'type'];
-    if (canSpeak()) opts.push('listen');
+    if (listeningOn() && !s.noListen) opts.push('listen');
     mode = opts[(Math.random() * opts.length) | 0];
   }
   s.current = { char, mode, shownAt: Date.now(), answered: false };
@@ -270,6 +271,7 @@ function renderChoice(char, mode) {
     <div class="q">
       <p class="eyebrow">${mode === 'mc' ? 'What is this?' : mode === 'reverse' ? 'Which kana is this?' : 'Which kana do you hear?'}</p>
       <div class="q-card ${mode}">${prompt}<div class="q-reveal"></div></div>
+      ${mode === 'listen' ? `<button class="btn ghost small cant-listen">🔇 Can't listen right now</button>` : ''}
       <div class="choices ${showKana ? 'romaji' : 'kana'}">
         ${options.map((o, i) => `
           <button class="choice" data-id="${o.id}">
@@ -282,6 +284,7 @@ function renderChoice(char, mode) {
     const play = () => speak(char.char, 0.75);
     $('.listen-btn').addEventListener('click', play);
     setTimeout(play, 200);
+    $('.cant-listen').addEventListener('click', () => cantListen(char));
   }
   const buttons = [...document.querySelectorAll('.choice')];
   const choose = btn => {
@@ -307,6 +310,28 @@ function renderChoice(char, mode) {
     if (n >= 1 && n <= buttons.length) choose(buttons[n - 1]);
     if (mode === 'listen' && (e.key === 'r' || e.key === ' ')) { e.preventDefault(); speak(char.char, 0.75); }
   };
+}
+
+// "Can't listen right now": swap this question for a reading one (no penalty) and stop asking listening questions.
+function cantListen(char) {
+  const s = active;
+  if (!s || s.current?.answered || s.current?.char !== char) return;
+  speechSynthesis?.cancel?.();
+  s.noListen = true;
+  if (s.mode === 'listen') s.mode = 'mc';
+  s.current = { char, mode: 'mc', shownAt: Date.now(), answered: false };
+  renderChoice(char, 'mc');
+  const m = modal(`
+    <h2 class="modal-title">🔇 No listening</h2>
+    <p class="modal-text">No more listening questions in this session. Turn them off for good too? (You can switch them back on in Settings.)</p>
+    <div class="modal-actions">
+      <button class="btn ghost" data-close>Just this session</button>
+      <button class="btn primary" data-always>Always</button>
+    </div>`);
+  m.el.querySelector('[data-always]').addEventListener('click', () => {
+    update(st => { st.settings.noListening = true; });
+    m.close();
+  });
 }
 
 // ---------------- typing ----------------

@@ -23,6 +23,7 @@ export function render(root) {
       <label class="row-setting">Questions per session
         <select data-set="sessionLength">${[10, 20, 30, 50].map(n => `<option ${s.sessionLength === n ? 'selected' : ''}>${n}</option>`).join('')}</select>
       </label>
+      <label class="toggle"><input type="checkbox" data-set="noListening" ${s.noListening ? 'checked' : ''}><span>🔇 Can't listen (e.g. phone too quiet) — skip listening questions</span></label>
       <label class="toggle"><input type="checkbox" data-set="autoSpeak" ${s.autoSpeak ? 'checked' : ''}><span>Say each kana out loud after answering</span></label>
       <label class="toggle"><input type="checkbox" data-set="sound" ${s.sound ? 'checked' : ''}><span>Sound effects</span></label>
       <label class="toggle"><input type="checkbox" data-set="haptics" ${s.haptics ? 'checked' : ''}><span>Vibration (phones)</span></label>

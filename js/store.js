@@ -9,6 +9,7 @@ const DEFAULTS = () => ({
     sessionLength: 20,   // questions per practice session
     sound: true,         // sound effects
     autoSpeak: true,     // speak kana after answering
+    noListening: false,  // can't play sound right now: no listening questions
     haptics: true,
     theme: 'auto',       // auto | light | dark
     showRomajiOnChart: true,
